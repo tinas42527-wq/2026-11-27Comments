@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>學期末學生評語小幫手</title>
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1f2a24;--mu:#6b7a70;--bd:#dfe5df;--ac:#2f7d5b;--acs:#e1f1e9;--wn:#b4691f;--wns:#fbeedd;--pk:#6a5acd;--pks:#ebe8fa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748}}
+:root[data-theme="dark"]{--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+header{padding:16px 20px 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}
+.bar{height:8px;background:var(--bd);border-radius:9px;overflow:hidden;min-width:160px;flex:1;max-width:320px}
+.bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
+.prog{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:13px}
+main{display:grid;grid-template-columns:260px 1fr;gap:14px;padding:8px 20px 28px;max-width:1100px;margin:auto}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:8px 12px 24px}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:9px;padding:6px 12px}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button:hover{filter:brightness(.96)}
+#list{max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:10px}
+@media(max-width:760px){#list{max-height:220px}}
+.st{display:flex;gap:8px;align-items:center;text-align:left;width:100%;border-radius:9px;padding:7px 10px}
+.st.on{background:var(--acs);border-color:var(--ac)}
+.st .no{color:var(--mu);width:24px;font-size:12px}
+.st .dot{margin-left:auto;font-size:12px;color:var(--mu)}
+.st.done .dot{color:var(--ac)}
+h3{font-size:14px;margin:14px 0 6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{border-radius:99px;padding:3px 12px;font-size:13px}
+.tag.on.s{background:var(--ac);color:#fff;border-color:var(--ac)}
+.tag.on.w{background:var(--wn);color:#fff;border-color:var(--wn)}
+.tag.on.k{background:var(--pk);color:#fff;border-color:var(--pk)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+textarea{width:100%;min-height:150px;border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--tx);resize:vertical}
+select,input[type=text]{font:inherit;border:1px solid var(--bd);border-radius:8px;padding:5px 8px;background:var(--bg);color:var(--tx)}
+.cnt{color:var(--mu);font-size:13px;margin-left:auto}.cnt.bad{color:var(--wn)}
+.empty{color:var(--mu);text-align:center;padding:40px 10px}
+details{margin-top:10px}summary{cursor:pointer;color:var(--mu);font-size:13px}
+.cat{margin:4px 0}.ch{border:0;background:none;padding:3px 0;font-size:13px;color:var(--mu)}.ch b{color:var(--ac)}.hint{color:var(--mu);font-size:12px}
+.backupPanel{margin-top:12px}.backupPanel input{margin:4px 0 8px}
+@media(max-width:760px){header{padding:12px}h1{font-size:18px}main{gap:10px}.card{padding:12px}button{min-height:42px;padding:8px 12px}.tag{min-height:38px;padding:7px 12px}textarea{font-size:16px;min-height:140px}#list{max-height:38vh}.row{gap:6px}.row button{flex:1}}
+
+/* Mobile layout repair: import/sample panel visibility and touch-friendly controls */
+@media(max-width:760px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  main{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;padding-left:10px;padding-right:10px}
+  main>aside,main>section{min-width:0;width:100%;max-width:100%}
+  aside.card{display:block;overflow:visible}
+  #imp{display:block;width:100%;max-width:100%;overflow:visible}
+  #imp summary{display:list-item;padding:8px 2px;font-size:15px;color:var(--tx);font-weight:600}
+  #imp p{margin:8px 0}
+  #paste{display:block;width:100%;max-width:100%;min-width:0;min-height:110px}
+  #imp .row{display:flex;width:100%;flex-wrap:wrap}
+  #imp .row button{min-width:0;flex:1 1 40%}
+  #list{width:100%;max-width:100%;max-height:38vh;overflow-y:auto;overflow-x:hidden}
+  .backupPanel{width:100%;max-width:100%;min-width:0}
+  .backupPanel input{width:100%;max-width:100%;min-width:0}
+  .backupPanel .row{display:flex;flex-wrap:wrap}
+  .backupPanel .row button{flex:1 1 40%;min-width:0}
+  textarea,input,select{max-width:100%;min-width:0}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>📝 學期末學生評語小幫手</h1>
+  <div class="prog"><span id="pt">0 / 0 完成</span><div class="bar"><i id="pb"></i></div></div>
+</header>
+<main>
+  <aside class="card">
+    <details id="imp" open>
+      <summary>📋 匯入學生名單（點此展開／收合）</summary>
+      <p class="hint">每行一位，可貼上「座號 姓名」，或直接從試算表複製。</p>
+      <textarea id="paste" style="min-height:90px" placeholder="1 王小明&#10;2 李小華"></textarea>
+      <div class="row"><button class="p" onclick="importList()">匯入</button><button onclick="demo()">載入範例</button></div>
+    </details>
+    <div id="list"></div>
+    <div class="row"><button onclick="showExport()">匯出全部</button><button id="clr" onclick="clearAll()">清空</button></div>
+  <div class="card backupPanel"><h3>📦 備份與同步</h3>
+<div class="row"><button onclick="backupJSON()">下載備份</button><button onclick="restoreJSON()">匯入備份</button></div>
+<p class="hint">可將備份檔存放在雲端硬碟，再於其他裝置匯入。跨裝置同步需設定 Firebase Realtime Database。</p>
+<details><summary>設定跨裝置同步</summary>
+<label>Firebase Realtime Database URL</label><input type="text" id="firebaseURL" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="width:100%">
+<label>同步識別碼（自訂）</label><input type="text" id="syncKey" placeholder="例如：class2026" style="width:100%">
+<div class="row"><button onclick="saveSyncSettings()">儲存設定</button><button onclick="syncPull()">下載雲端資料</button><button onclick="syncPush()">上傳至雲端</button></div>
+<p class="hint">資料同步以識別碼為路徑。請使用有存取限制的 Firebase 資料庫，勿存放公開可讀資料。</p></details></div>
+</aside>
+  <section class="card" id="ed"></section>
+</main>
+<script>
+const MAX=50,MAXA=30;
+const S=[["學習認真","上課專心，作業扎實","學習態度認真","聽課專注，筆記完整"],
+["成績進步","成績穩定進步","成績明顯往上，看得出有下功夫","幾次考試都有進步"],
+["自主學習","會自己安排讀書進度","不用催就主動讀書","懂得利用零碎時間複習"],
+["主動發問","不懂就主動發問","常提問，帶動課堂討論"],
+["品德良好","待人有禮，讓人放心","為人誠懇，品行端正","言行得體，老師都稱讚"],
+["樂於助人","常主動幫助同學","同學有困難會伸手幫忙","樂意教同學不懂的地方"],
+["負責任","交代的事都確實完成","做事負責，讓人放心","份內的事從不拖延"],
+["班級服務","熱心班級事務","打掃與公共服務很主動"],
+["幹部表現","擔任幹部盡心盡力","幹部工作做得很認真"],
+["人際融洽","和同學相處融洽","個性隨和，人緣好"],
+["開朗活潑","個性開朗，氣氛活絡","笑口常開，是班上開心果"],
+["穩重細心","做事穩重細心","觀察入微，很少出錯"],
+["領導力","分組時能帶領大家","會協調分工，有領導力"],
+["團隊合作","小組合作配合度高","願意傾聽也願意分擔"],
+["社團活動","積極參與社團活動","校內活動都踴躍參加"],
+["運動表現","運動場上很拚，有風度","體育表現亮眼"],
+["藝術才藝","才藝專長突出","藝術創作常有驚喜"],
+["思考靈活","想法靈活，常有新點子","思考靈活，有自己的見解"],
+["表達能力","說話條理清楚","上台報告很穩"],
+["閱讀寫作","喜歡閱讀，文字進步","寫作表達有進步"],
+["守規矩","遵守校規班規","出席正常，守規矩"],
+["情緒穩定","情緒穩定成熟","遇到挫折能自我調整"],
+["勇於嘗試","敢嘗試新事物","不怕失敗，勇於挑戰"],
+["堅持毅力","遇困難不輕易放棄","做事有毅力"],
+["愛護環境","愛惜公物，維護整潔","重視環保與整潔"],
+["專注投入","做事專注投入","認真起來非常專心"],
+["守時守信","守時守信","答應的事一定做到"],
+["誠實正直","誠實正直","為人坦率誠懇"],
+["謙虛有禮","謙虛有禮","態度謙和，受人喜愛"],
+["自律","自律性高","對自己要求很高"],
+["積極進取","積極進取，肯努力","學習態度主動積極"],
+["好奇心強","好奇心強，愛探索","對新知很有興趣"],
+["志工服務","熱心參與志工服務","願意付出時間服務他人"],
+["體貼他人","體貼，懂得為人著想","心思細膩，會關心別人"],
+["幽默風趣","幽默風趣","說話風趣，讓人開心"],
+["包容大方","待人包容大方","能體諒他人"],
+["數理專長","數理表現突出","數學理解力強"],
+["語文專長","語文能力佳","國文英文表現亮眼"],
+["邏輯思考","邏輯清楚，條理分明","分析問題很有想法"],
+["筆記整理","筆記整理得很清楚","善於整理重點"],
+["課堂表現","課堂參與度高","上課反應快，常回答問題"],
+["專題表現","專題報告用心完整","做報告認真有想法"],
+["競賽表現","在競賽中表現亮眼","敢於參加比賽"]];
+const W=[["專注力","上課偶爾分心","專注時間可再拉長","課堂上有時恍神"],
+["作業繳交","作業偶有遲交","作業要養成準時繳交","作業完成度可再加強"],
+["作息出席","遲到請假稍多","作息需要規律一些","到校時間不太穩定"],
+["時間管理","時間分配可再有效率","常忙到最後才趕","可試著列出待辦事項"],
+["主動發言","可以多開口表達","發言還有些害羞","想法不錯，可多分享"],
+["情緒管理","情緒容易上來，宜先冷靜","與人意見不同時，說話可柔和些"],
+["手機使用","手機使用時間偏多","需要節制使用手機"],
+["基礎觀念","部分科目基礎待加強","基本觀念需要補強"],
+["粗心","考試常因粗心失分","寫完要養成檢查習慣"],
+["考試準備","考前準備可再充分","平時複習宜多一點"],
+["自信不足","對自己較沒自信","其實比自己想的更有能力"],
+["人際相處","與同學互動可更主動","說話可多為對方設想"],
+["整潔秩序","座位物品需多整理","個人整潔要多注意"],
+["學習方法","讀書方法可再調整","可和老師討論學習方式"],
+["課堂參與","課堂參與可再提高","上課宜更投入"],
+["服裝儀容","服裝儀容需提醒"],
+["上課精神","上課偶有打瞌睡","精神需要再提振"],
+["做事拖延","做事容易拖延","常等到最後才動手"],
+["恆心不足","缺乏持續的恆心","常常三分鐘熱度"],
+["目標不明","學習目標還不明確","對未來方向可多思考"],
+["分組參與","小組中可多承擔","分組合作要更積極"],
+["抗壓性","面對壓力需調適","遇挫折容易氣餒"],
+["生活自理","生活自理能力待加強","物品常忘東忘西"],
+["閱讀不足","課外閱讀可增加","閱讀量可再提升"],
+["說話禮貌","與人應對可更有禮","言語宜多斟酌"],
+["學習態度","學習態度需再積極","對課業可再多用心"]];
+const K=[["持續保持","希望繼續保持","下學期繼續加油","維持現在的好習慣"],
+["設定目標","替自己訂個小目標","把目標寫下來去達成"],
+["挑戰自我","多給自己一些挑戰","期待你嘗試更多事"],
+["持之以恆","持續努力必見成果","慢慢來，但要堅持"],
+["規律生活","先從早睡早起做起","作息穩定，學習才順"],
+["面對升學","及早建立讀書節奏","課業漸重，要早做準備"],
+["多與人交流","有困難隨時找老師聊","別一個人扛著"],
+["均衡發展","課業之外也要運動休息","身心都要照顧好"],
+["老師祝福","老師會支持你","好好休息，下學期再出發"],
+["家長配合","請家長多給鼓勵","盼家長在家多陪伴"],
+["加強基礎","先把基礎觀念補穩","回頭複習弱科"],
+["多發言","試著多在課堂發言","勇敢說出自己的想法"],
+["提升專注","上課再專心一點","練習延長專注時間"],
+["培養閱讀","多培養課外閱讀","每天讀一點書"],
+["增進人際","多與同學互動","主動多交朋友"],
+["自我肯定","要對自己有信心","相信自己做得到"],
+["準時","作業與到校都要準時"],
+["善用時間","善用時間，別拖延","有計畫地分配時間"],
+["珍惜時光","珍惜時間，把握學習"],
+["堅持運動","養成運動習慣","多動一動保持體力"]];
+let note="";
+S.push(["學習效率","吸收快，學習很有效率","讀書有方法，效率高"],
+["課後複習","課後會主動複習","習慣預習複習，基礎穩"],
+["作業品質","作業工整用心","作業完成度高"],
+["進步幅度","進步幅度讓老師驚喜","比以前更有自信"],
+["考試表現","大小考表現穩定","臨場表現穩，不易失常"],
+["英語能力","英語聽說讀寫都不錯","英文表現進步明顯"],
+["科學興趣","對自然科學很有興趣","實驗課操作認真"],
+["資訊能力","資訊運用能力強","電腦操作熟練"],
+["尊敬師長","對師長有禮，懂得感謝","尊敬師長，受人信賴"],
+["感恩正向","懂得感恩，心態正向","凡事樂觀積極"],
+["勇於負責","犯錯會承認並改正","有擔當，不推卸責任"],
+["正義感","有正義感，敢說該說的話","明辨是非"],
+["耐心","做事有耐心","能靜下心來做事"],
+["同儕支持","會鼓勵身邊的同學","是同學信任的傾聽者"],
+["化解衝突","能協調同學間的小摩擦","遇到爭執會居中調解"],
+["活動籌備","班上活動籌備很用心","校慶運動會表現積極"],
+["公共事務","主動參與公共事務","願意為班級爭取榮譽"],
+["音樂表現","音樂很有天分","對音樂有熱忱"],
+["美術表現","美術作品細膩有創意","色彩構圖有想法"],
+["體能表現","體能好，有活力","在球隊表現出色"],
+["生活規律","生活作息規律","個人物品整理得很好"],
+["時間掌握","時間掌握得很好","讀書與休息安排得宜"]);
+W.push(["缺乏動力","學習動力需再提升","對課業較無衝勁"],
+["作答不完整","作答常不夠完整","解題步驟可寫清楚"],
+["偏科","有些科目比較吃力","各科表現可更平均"],
+["錯題檢討","錯題要確實訂正檢討","訂正作業需更落實"],
+["筆記不全","筆記可再整理完整","上課記錄要更仔細"],
+["缺乏預習","課前預習可再加強","課後複習需更落實"],
+["考試焦慮","考試容易緊張","臨場心態需調整"],
+["缺交資料","資料常忘記繳交","通知單要記得帶回"],
+["上課交談","上課偶爾講話","課堂秩序需多注意"],
+["少參與活動","較少參與團體活動","對班級活動可多投入"],
+["言語衝突","與同學偶有口角","遇事先冷靜再說話"],
+["個性內向","個性較內向，可多與人互動","可嘗試多交朋友"],
+["熬夜","睡眠不足，影響上課精神","熬夜習慣需調整"],
+["缺乏運動","缺乏運動，體能可加強","飲食作息要更健康"],
+["公物愛護","對公物要多愛惜"],
+["經常請假","請假次數偏多，需補上進度"],
+["沉迷遊戲","遊戲時間偏多，需要節制"],
+["過度依賴","凡事較依賴他人，要學會獨立","遇事可多自己思考"],
+["完美主義","對自己要求偏高，要懂得放鬆","別給自己太大壓力"]);
+K.push(["訂定計畫","擬定每週讀書計畫","學習進度要有規劃"],
+["做好預習","養成預習複習的習慣","上課前先看一遍"],
+["訂正檢討","錯題確實訂正","把不會的弄懂再往前"],
+["提早準備","提早準備考試","穩紮穩打最踏實"],
+["參加活動","多參與社團與活動","多嘗試不同領域"],
+["培養興趣","找到自己真正的興趣","發展一項專長"],
+["情緒調適","學習調適情緒","心情不好時找人聊聊"],
+["減少3C","減少手機使用時間","把時間留給課業與休息"],
+["健康作息","早點睡，維持好精神","三餐正常，照顧健康"],
+["感恩惜福","懂得感恩，珍惜身邊的人","保持正向的心態"],
+["勇敢表達","勇敢說出內心的想法","遇到問題主動求助"],
+["責任感","對自己的行為負責","把答應的事做到"],
+["合作學習","多與同學合作學習","學習傾聽也勇於發表"],
+["生涯探索","開始思考未來的方向","多認識不同的學系與職業"],
+["自我要求","對自己多一點要求","把標準再拉高一點"],
+["放鬆心情","學會放鬆，別給自己太大壓力","適度休息，勞逸結合"],
+["挑戰難題","試著挑戰更難的題目","多練習不同題型"]);
+const LVT=[`學習認真:上課專心到讓老師想按讚/作業交得超紮實
+成績進步:成績一路往上衝，努力老師都看到了
+自主學習:不用老師催就自己衝進度，超自律
+主動發問:有問題馬上舉手，讓課堂超熱絡
+品德良好:有禮貌又貼心，讓老師超放心
+樂於助人:同學有難就伸出援手，是班上的小太陽
+負責任:交代的事都搞定，超可靠
+班級服務:班上的事總是第一個出手
+幹部表現:幹部當得有模有樣，辛苦啦
+人際融洽:跟大家都處得好，人緣滿分
+開朗活潑:笑聲感染全班，是班上的開心果
+穩重細心:做事細心穩當，很少出包
+領導力:分組時能帶著大家一起衝
+團隊合作:小組合作超有默契
+社團活動:社團活動玩得超投入
+運動表現:球場上拚勁十足又有風度
+藝術才藝:才藝亮眼，常讓大家驚呼
+思考靈活:點子多又靈活，腦袋很會轉
+表達能力:說話有條有理，上台超穩
+閱讀寫作:愛看書，文筆也越來越讚
+守規矩:守規矩又準時，讓老師省心
+情緒穩定:心態穩穩的，挫折難不倒你
+勇於嘗試:什麼都敢試，勇氣可嘉
+堅持毅力:遇到困難不認輸，毅力滿點
+愛護環境:愛惜公物又愛乾淨，值得學習
+專注投入:認真起來專注力爆表
+守時守信:說到做到，信用滿分
+誠實正直:坦率又正直，讓人信任
+謙虛有禮:謙虛又有禮，讓人好喜歡
+自律:自律到老師都佩服
+積極進取:積極肯拚，企圖心十足
+好奇心強:好奇寶寶一枚，愛探索新知
+志工服務:熱心做志工，付出滿滿愛心
+體貼他人:心思細膩，很會為別人著想
+幽默風趣:幽默風趣，把課堂氣氛都點亮
+包容大方:大方又包容，很有大器風範
+數理專長:數理超強，是班上的小天才
+語文專長:國英文實力派，表現很亮眼
+邏輯思考:邏輯清楚，分析起來頭頭是道
+筆記整理:筆記整理得漂亮又清楚
+課堂表現:上課反應快，回答問題超積極
+專題表現:專題做得又用心又有想法
+競賽表現:比賽敢上場，表現超亮眼
+學習效率:吸收超快，讀書很有效率
+課後複習:會主動複習，基礎打得穩
+作業品質:作業工整又完整，看了很開心
+進步幅度:進步幅度讓老師驚喜到不行
+考試表現:大小考都穩穩發揮
+英語能力:英文聽說讀寫都棒，進步有感
+科學興趣:愛科學，做實驗超認真
+資訊能力:電腦操作熟練，是班上的小幫手
+尊敬師長:有禮貌又懂感謝，老師好感動
+感恩正向:心態超正向，感恩又樂觀
+勇於負責:犯錯會承認並改正，有擔當
+正義感:有正義感，敢說該說的話
+耐心:做事有耐心，靜得下心
+同儕支持:會幫同學打氣，是大家的好夥伴
+化解衝突:同學有小摩擦，你能出面化解
+活動籌備:班級活動籌備超用心
+公共事務:願意為班級拚榮譽，超有愛
+音樂表現:音樂天分滿分，很有熱忱
+美術表現:作品細膩有創意，色感超棒
+體能表現:體能好又有活力，球隊表現出色
+生活規律:作息規律，物品整理得有條有理
+時間掌握:讀書休息兩頭顧，時間管理很會`,
+`專注力:上課偶爾神遊，專注力要再拉長喔
+作業繳交:作業偶爾遲交，記得準時交喔
+作息出席:遲到請假有點多，作息要穩一點
+時間管理:常常最後才趕，試試列待辦清單
+主動發言:想法不錯，要多開口分享喔
+情緒管理:火氣上來時先深呼吸，冷靜再說
+手機使用:手機滑太久，要懂得節制
+基礎觀念:有些科目基礎要補強一下
+粗心:粗心小怪獸偶爾出沒，寫完要檢查
+考試準備:考前準備可以更充足
+自信不足:其實你比想像中更厲害，要對自己有信心
+人際相處:跟同學互動可以更主動
+整潔秩序:座位物品要記得整理
+學習方法:讀書方法可以微調，來找老師聊聊
+課堂參與:上課可以更投入參與
+服裝儀容:服裝儀容要再注意喔
+上課精神:上課偶爾周公來找，精神要提振
+做事拖延:拖延小惡魔要打敗它
+恆心不足:別三分鐘熱度，要堅持下去
+目標不明:目標還沒明確，多想想未來方向
+分組參與:小組中可以多承擔一點
+抗壓性:遇到壓力要學著調適，別輕易氣餒
+生活自理:東西常忘帶，要練習自理
+閱讀不足:課外閱讀可以多一點
+說話禮貌:與人應對可以更有禮貌
+學習態度:學習態度可以再積極一點
+缺乏動力:學習動力要再充電
+作答不完整:解題步驟要寫清楚喔
+偏科:有些科目比較吃力，要補強
+錯題檢討:錯題要確實訂正檢討
+筆記不全:筆記可以再整理完整
+缺乏預習:課前預習要加強
+考試焦慮:考試容易緊張，放輕鬆就好
+缺交資料:資料別忘了繳交
+上課交談:上課偶爾聊天，秩序要注意
+少參與活動:團體活動可以多參加
+言語衝突:跟同學偶有口角，先冷靜再說話
+個性內向:個性較害羞，多跟同學互動吧
+熬夜:熬夜影響精神，要早點睡
+缺乏運動:多動一動，體能要加強
+公物愛護:公物要多愛惜
+經常請假:請假偏多，記得補上進度
+沉迷遊戲:遊戲時間要節制
+過度依賴:要學著獨立，多自己思考
+完美主義:對自己太嚴格，要懂得放鬆`,
+`持續保持:繼續保持，下學期再創佳績
+設定目標:替自己訂個小目標吧
+挑戰自我:勇敢挑戰自己，老師期待你
+持之以恆:堅持下去，成果自然會來
+規律生活:先從早睡早起開始
+面對升學:升學要早準備，穩穩衝
+多與人交流:有困難隨時找老師聊聊
+均衡發展:讀書之外也要運動休息
+老師祝福:老師會永遠挺你，好好放個假
+家長配合:也請家長多給孩子鼓勵
+加強基礎:先把基礎補穩
+多發言:大聲說出你的想法吧
+提升專注:上課專心一點，成績會更好
+培養閱讀:每天讀一點書
+增進人際:多交朋友，生活更精彩
+自我肯定:相信自己，你做得到
+準時:作業與到校都要準時
+善用時間:善用時間，別讓拖延贏
+珍惜時光:珍惜時間，把握學習
+堅持運動:養成運動習慣
+訂定計畫:擬個每週讀書計畫
+做好預習:養成預習複習習慣
+訂正檢討:錯題弄懂再往前
+提早準備:提早準備，考試不慌
+參加活動:多參加社團與活動
+培養興趣:找到真正的興趣
+情緒調適:心情不好就找人聊聊
+減少3C:減少滑手機，把時間留給自己
+健康作息:早點睡，三餐正常
+感恩惜福:懂得感恩，珍惜身邊的人
+勇敢表達:遇到問題主動求助
+責任感:答應的事要做到
+合作學習:多跟同學合作學習
+生涯探索:開始想想未來想走的路
+自我要求:把標準再拉高一點
+放鬆心情:學會放鬆，別壓力山大
+挑戰難題:試著挑戰難題吧`].map(t=>{const o={};t.split("\n").forEach(l=>{const i=l.indexOf(":");o[l.slice(0,i)]=l.slice(i+1).split("/")});return o});
+const TN={warm:{e:"。",tr:"不過，",bj:"；",end:"下學期繼續加油。"},
+formal:{e:"。",tr:"惟",bj:"；",end:"期許持續精進。"},
+lively:{e:"！",tr:"不過，",bj:"，",end:"下學期繼續加油喔！",tail:["老師看好你！","老師為你加油！"],lv:1},
+humor:{e:"！",tr:"小小提醒：",bj:"，",end:"下學期繼續閃閃發亮！",tail:["老師幫你按讚！","期待你下學期的新劇情！"],lv:1},
+cheer:{e:"！",tr:"還要再加把勁：",bj:"，",end:"下學期衝衝衝！",tail:["老師永遠挺你！","加油，你一定行！"],lv:1},
+gentle:{e:"。",tr:"老師想輕輕提醒：",bj:"，",end:"老師會一直支持你。",tail:["老師很開心有你。"]}};
+const SH={};
+(()=>{const D=`睡眠充足|每天睡足七小時|睡眠充足，精神才好|每天睡飽飽，上課才有精神
+手機自律|睡前一小時不碰手機|訂下手機使用時間|睡前放下手機，早點見周公
+每日複習|每天固定複習三十分鐘|當天學的當天複習|每天複習半小時，小進步累積大成果
+錯題本|建立錯題本，定期重做|把錯題整理成冊|做本錯題本，考前翻一翻超有用
+請教老師|不懂的題目當天問老師|多利用下課找老師討論|不會的當天問，別讓問題過夜
+零碎時間|利用零碎時間背單字|通勤時間可複習重點|通勤背單字，小時間有大收穫
+作業準時|作業當天寫完，準時繳交|作業先寫再玩|作業今天寫完，別留給明天的你
+整理書包|每晚檢查書包與聯絡簿|睡前備妥隔天物品|睡前檢查書包，不再忘東忘西
+情緒出口|不開心時找人聊聊或運動|情緒來時先深呼吸|有情緒先深呼吸，再好好說
+同理溝通|說話前先想想對方感受|溝通時多傾聽對方|開口前先想想對方的感受喔
+友善待人|多讚美同學，友善相處|待人多一點包容|多給同學一點讚美，氣氛更好
+遇事求助|遇到困難勇敢向師長求助|有煩惱隨時找老師|有事別硬撐，來找老師聊聊
+主動服務|多主動協助班級事務|為班級多出一份力|多當班上的小幫手，超有成就感
+擔任幹部|試著擔任幹部，培養領導力|主動爭取服務機會|來當幹部吧，老師相信你
+愛惜公物|愛惜公物，維護環境整潔|隨手收拾，保持整潔|愛護公物，整潔從你做起
+規劃升學|多了解校系與升學管道|及早規劃選填方向|多逛逛校系資訊，找找喜歡的方向
+提升英文|每天聽讀英文十分鐘|多聽英文增強語感|每天聽點英文，語感自然來
+數學練習|每天練習數學題，保持手感|多練習不同題型|每天寫幾題數學，手感超重要
+作答完整|解題寫清步驟，不跳步|答題要完整呈現過程|解題步驟寫完整，分數不白流失
+檢查習慣|寫完試卷再檢查一遍|交卷前再核對一次|交卷前檢查一次，粗心掰掰
+發揮專長|持續發展專長，勇敢展現|找機會展現自己的專長|把專長發揚光大，勇敢秀出來
+自我反省|每週回顧自己的進步與不足|定期檢視自己的目標|每週回顧一下自己，進步更有感
+放寬心胸|對自己多點包容，別太苛責|適度放鬆，勞逸結合|對自己好一點，別太苛責喔
+學習夥伴|找同學組讀書小組互相提醒|與同學互相督促學習|找個讀書夥伴，互相打氣更有動力
+家人互動|多與家人聊聊、分擔家務|多陪伴家人|多陪陪家人，幫忙分擔家務
+專心聽課|上課先把重點聽懂|上課手機收好，專心聽課|上課專心聽，回家省時間`;D.split("\n").forEach(l=>{const p=l.split("|");K.push([p[0],p[1],p[2]]);LVT[2][p[0]]=[p[3]]})})();
+function mk(L,sp){const u=new Set(),o=[];for(const c in sp){const ns=sp[c].split(" ").filter(n=>L.some(x=>x[0]==n));ns.forEach(n=>u.add(n));o.push([c,ns])}
+  const r=L.map(x=>x[0]).filter(n=>!u.has(n));if(r.length)o.push(["其他",r]);return o}
+const SC=mk(S,{"學業表現":"學習認真 成績進步 自主學習 主動發問 學習效率 課後複習 作業品質 進步幅度 考試表現 課堂表現 筆記整理 專注投入 積極進取 好奇心強",
+"學科專長":"數理專長 語文專長 英語能力 科學興趣 資訊能力 邏輯思考 專題表現 競賽表現 閱讀寫作 表達能力 思考靈活",
+"品德態度":"品德良好 守規矩 誠實正直 謙虛有禮 尊敬師長 守時守信 自律 勇於負責 正義感 耐心 感恩正向",
+"人際合作":"人際融洽 樂於助人 體貼他人 包容大方 幽默風趣 開朗活潑 同儕支持 化解衝突 團隊合作",
+"服務領導":"負責任 班級服務 幹部表現 領導力 活動籌備 公共事務 志工服務 愛護環境",
+"才藝與生活":"社團活動 運動表現 體能表現 藝術才藝 音樂表現 美術表現 生活規律 時間掌握 穩重細心 情緒穩定 勇於嘗試 堅持毅力"});
+const WC=mk(W,{"學習習慣":"專注力 作業繳交 時間管理 做事拖延 缺乏預習 錯題檢討 筆記不全 學習方法 缺乏動力 學習態度 恆心不足 目標不明",
+"學業成績":"基礎觀念 粗心 考試準備 作答不完整 偏科 考試焦慮 閱讀不足",
+"課堂表現":"課堂參與 主動發言 上課精神 上課交談",
+"出席與生活":"作息出席 熬夜 生活自理 整潔秩序 服裝儀容 手機使用 沉迷遊戲 缺交資料 經常請假 缺乏運動 公物愛護",
+"情緒與心態":"情緒管理 自信不足 抗壓性 完美主義 個性內向 過度依賴",
+"人際互動":"人際相處 言語衝突 說話禮貌 分組參與 少參與活動"});
+const KC=mk(K,{"學習方法":"設定目標 訂定計畫 做好預習 訂正檢討 提早準備 加強基礎 提升專注 培養閱讀 挑戰難題 善用時間 珍惜時光 準時 每日複習 錯題本 請教老師 零碎時間 作業準時 檢查習慣 作答完整 提升英文 數學練習 學習夥伴 專心聽課",
+"態度心態":"持續保持 挑戰自我 持之以恆 自我肯定 自我要求 感恩惜福 責任感 放鬆心情 情緒調適 發揮專長 自我反省 放寬心胸 情緒出口",
+"生活健康":"規律生活 健康作息 堅持運動 均衡發展 減少3C 睡眠充足 手機自律 整理書包 家人互動",
+"人際表達":"多發言 勇敢表達 增進人際 合作學習 多與人交流 同理溝通 友善待人 遇事求助",
+"未來發展":"面對升學 生涯探索 參加活動 培養興趣 規劃升學",
+"服務責任":"主動服務 擔任幹部 愛惜公物",
+"祝福期許":"老師祝福 家長配合"});
+
+const DL=new Set([...SC.filter(c=>["品德態度","人際合作","服務領導","才藝與生活"].includes(c[0])),...WC.filter(c=>["課堂表現","出席與生活","情緒與心態","人際互動"].includes(c[0]))].flatMap(c=>c[1]));
+let st=[],cur=null,tone="lively",cl="given";
+try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d){st=d.st||[];cur=d.cur;tone=d.tone||"lively";cl=d.cl||"given"}}catch(e){}
+function save(){try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}))}catch(e){}}
+const $=id=>document.getElementById(id);
+const pick=a=>a[1+Math.floor(Math.random()*(a.length-1))];
+function importList(){
+  const ls=$("paste").value.split(/\n/).map(x=>x.trim()).filter(Boolean);let n=0;
+  ls.forEach((l,i)=>{const p=l.split(/[\s,，\t]+/).filter(Boolean);let no,name;
+    if(/^\d+$/.test(p[0])&&p[1]){no=p[0];name=p.slice(1).join("")}else{no=String(st.length+1);name=p.join("")}
+    if(name){st.push({no,name,s:[],w:[],k:[],c:"",a:""});n++}});
+  if(n){cur=cur??0;$("paste").value="";$("imp").open=false}
+  save();render()}
+function demo(){$("paste").value="1 王小明\n2 李小華\n3 陳美玲\n4 林志偉\n5 張雅婷";importList()}
+function clearAll(){
+  // 改為單次點擊後跳出確認視窗，避免原本必須在 4 秒內連按兩次造成誤會。
+  if(!window.confirm("確定要清空所有學生名單與評語嗎？此操作無法復原。")) return;
+
+  st=[];
+  cur=null;
+  note="";
+  $("paste").value="";
+  $("imp").open=true;
+  save();
+  render();
+
+  const b=$("clr");
+  b.textContent="已清空";
+  setTimeout(()=>{ if(b.isConnected) b.textContent="清空"; },1500);
+}
+function gen(){
+  const s=st[cur];if(!s)return;
+  const rnd=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),f=(L,k)=>L.find(x=>x[0]==k),len=t=>[...t].length;
+  const T=TN[tone]||TN.warm,SRC=T.lv?[S,W,K].map((L,i)=>L.map(x=>{const y=LVT[i][x[0]];return y?[x[0],...y]:x})):[S,W,K],warm=tone!="formal",nm=warm?(cl=="full"?s.name:cl=="tong"?s.name+"同學":(s.name.length>2?s.name.slice(1):s.name)):s.name+"同學";
+  const build=(a,b,op)=>{const e=T.e;let t=a.length?nm+op+a.join("，")+e:nm+"本學期表現穩定"+e;if(b.length)t+=T.tr+b.join(T.bj)+"。";return t};
+  const total=s.s.length+s.w.length;let best=null,bu=-1;
+  for(let n=0;n<60;n++){
+    const G=[s.s,s.w].map((g,i)=>sh(g).sort((x,y)=>DL.has(y)-DL.has(x)).map(k=>f(SRC[i],k)).filter(Boolean).map(a=>pick(a)));
+    const op=rnd(["這學期","本學期"]),U=[[],[]];let used=0;
+    for(let i=0;i<10;i++)for(let g=0;g<2;g++)if(G[g][i]!==undefined){U[g].push(G[g][i]);if(len(build(U[0],U[1],op))>MAX)U[g].pop();else used++}
+    const t=build(U[0],U[1],op);
+    if(len(t)<=MAX&&used>bu){bu=used;best=t}
+  }
+  if(!best)best=nm+"本學期表現穩定"+T.e;
+  if(T.tail){const tl=rnd(T.tail);if(len(best+tl)<=MAX)best+=tl}
+  let ba="",au=-1;
+  for(let n=0;n<40;n++){let u=[];sh(s.k).map(k=>f(SRC[2],k)).filter(Boolean).map(a=>pick(a)).forEach(p=>{if(len(u.concat(p).join("，")+T.e)<=MAXA)u.push(p)});
+    if(u.length>au){au=u.length;ba=u.join("，")+T.e}}
+  if(au<1||!ba)ba=len(T.end)<=MAXA?T.end:"";
+  note=bu>=0&&bu<total?"已勾選 "+total+" 項，受字數限制採用 "+bu+" 項（優先日常生活），重按會換組合":"";
+  s.c=best;s.a=ba;save();render(true)}
+function tog(g,k){const s=st[cur];const a=s[g];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();render(true)}
+function sel(i){cur=i;note="";save();render()}
+function grp(title,cats,g,cl){let h=`<h3>${title}</h3>`;
+  cats.forEach(c=>{const k=g+c[0],n=c[1].filter(x=>st[cur][g].includes(x)).length;
+    h+=`<div class="cat"><button class="ch" onclick="SH['${k}']=!SH['${k}'];render(true)">${SH[k]?"▸":"▾"} ${c[0]}${n?` <b>(${n})</b>`:""}</button>`+(SH[k]?"":`<div class="tags">`+c[1].map(x=>`<button class="tag ${cl} ${st[cur][g].includes(x)?"on":""}" onclick="tog('${g}','${x}')">${x}</button>`).join("")+`</div>`)+`</div>`});
+  return h}
+function render(keep){
+  const done=st.filter(s=>s.c.trim()).length;
+  $("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
+  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${s.no}</span>${s.name}<span class="dot">${s.c.trim()?"✓":"○"}</span></button>`).join("");
+  const ed=$("ed");
+  if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請先在左側匯入學生名單，<br>再點選學生開始撰寫評語。</div>';return}
+  const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
+  const ta=document.activeElement&&document.activeElement.id=="cm";
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b style="font-size:18px">${s.no} 號　${s.name}</b>
+  <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
+  ${grp("✨ 優點與表現",SC,"s","s")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
+  <div class="row"><label>語氣 <select onchange="tone=this.value;save()"><option value="lively" ${tone=="lively"?"selected":""}>活潑親切（高中老師）</option><option value="humor" ${tone=="humor"?"selected":""}>幽默俏皮</option><option value="cheer" ${tone=="cheer"?"selected":""}>熱血加油</option><option value="gentle" ${tone=="gentle"?"selected":""}>溫柔貼心</option><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="formal" ${tone=="formal"?"selected":""}>簡潔正式</option></select></label>
+  <label>稱呼 <select onchange="cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
+  <button class="p" onclick="gen()">✨ 產生評語（可重按換說法）</button></div>
+  <h3>評語內容（日常生活表現，最多 50 字）</h3>
+  <textarea id="cm" oninput="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${s.c}</textarea>
+  <div class="row"><span class="hint">${note}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} 字</span></div>
+  <h3>導師具體建議（最多 30 字）</h3>
+  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="勾選「導師建議方向」後按「產生評語」，或直接手寫。">${s.a||""}</textarea>
+  <div class="row"><span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} 字</span></div>`}
+function updA(t){const s=st[cur];s.a=t.value;const n=[...s.a].length;$("cna").textContent=n+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");save()}
+function upd(t){const s=st[cur];s.c=t.value;const n=[...s.c].length;$("cn").textContent=n+" 字";$("cn").className="cnt "+(n>MAX?"bad":"");save();
+  const done=st.filter(x=>x.c.trim()).length;$("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%"}
+function go(d){const i=cur+d;if(i>=0&&i<st.length)sel(i)}
+function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function tbl(){const c='style="border:1px solid #666;padding:6px 8px;vertical-align:top;color:#000;background:#fff;font:14px/1.6 sans-serif"',hc='style="border:1px solid #666;padding:6px 8px;color:#000;background:#e8e8e8;font:bold 14px sans-serif"';
+  return '<table style="border-collapse:collapse;width:100%;background:#fff"><thead><tr><th '+hc+' width="8%">座號</th><th '+hc+' width="12%">姓名</th><th '+hc+' width="45%">評語內容</th><th '+hc+' width="35%">導師具體建議</th></tr></thead><tbody>'+st.map(s=>'<tr><td '+c+'>'+esc(s.no)+'</td><td '+c+'>'+esc(s.name)+'</td><td '+c+'>'+esc(s.c)+'</td><td '+c+'>'+esc(s.a)+'</td></tr>').join("")+'</tbody></table>'}
+function showExport(){
+  if(!st.length)return;
+  $("ed").innerHTML=`<b style="font-size:18px">匯出全部評語</b><p class="hint">表格共 4 欄：座號｜姓名｜評語內容｜導師具體建議。</p>
+  <div class="row"><button class="p" onclick="cpT()">複製表格（貼到 Google 文件）</button><button onclick="dl()">下載 Word 檔（可用 Google 文件開啟）</button><button onclick="cp()">複製為試算表格式</button><button onclick="render()">返回編輯</button></div>
+  <p class="hint" id="cpm">複製後，在 Google 文件按 Ctrl/⌘ + V 即可貼成 4 欄表格。</p>
+  <div id="tb" style="overflow:auto;max-height:60vh;background:#fff;padding:6px;border-radius:8px">${tbl()}</div>`}
+function cpT(){const el=$("tb"),r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);let ok=false;try{ok=document.execCommand("copy")}catch(e){}
+  sel.removeAllRanges();$("cpm").textContent=ok?"已複製 ✓　請到 Google 文件按 Ctrl/⌘ + V 貼上":"無法自動複製，請手動框選下方表格後複製"}
+function dl(){const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>學期末學生評語</title></head><body><h2>學期末學生評語</h2>'+tbl()+'</body></html>';
+  try{const u=URL.createObjectURL(new Blob(["\ufeff"+html],{type:"application/msword"})),a=document.createElement("a");a.href=u;a.download="學期末學生評語.doc";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$("cpm").textContent="已下載。上傳到 Google 雲端硬碟後，用「Google 文件」開啟即可。"}catch(e){$("cpm").textContent="下載失敗，請改用「複製表格」"}}
+function cp(){const t=st.map(s=>s.no+"\t"+s.name+"\t"+(s.c||"").replace(/\s+/g," ")+"\t"+(s.a||"").replace(/\s+/g," ")).join("\n"),x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();
+  if(!ok&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>$("cpm").textContent="已複製 ✓（可貼到試算表）");else $("cpm").textContent=ok?"已複製 ✓（可貼到試算表）":"請手動複製"}
+render();
+const SYNC_SETTINGS_KEY="cm1_sync_settings";
+function backupJSON(){
+ const payload={version:1,exportedAt:new Date().toISOString(),st,cur,tone,cl};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const u=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=u;a.download="學期末評語備份_"+new Date().toISOString().slice(0,10)+".json";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);
+}
+function restoreJSON(){
+ const f=document.createElement("input");f.type="file";f.accept=".json,application/json";
+ f.onchange=async()=>{const file=f.files?.[0];if(!file)return;
+ try{const data=JSON.parse(await file.text());if(!Array.isArray(data.st))throw new Error("格式不正確");
+ if(!confirm("匯入將取代目前名單與評語，建議先下載備份。確定匯入？"))return;
+ st=data.st;cur=data.cur??(st.length?0:null);tone=data.tone||"lively";cl=data.cl||"given";note="";save();render();alert("備份匯入成功。");
+ }catch(e){alert("匯入失敗：檔案格式不正確。")}};
+ f.click();
+}
+function saveSyncSettings(){
+ const url=$("firebaseURL").value.trim().replace(/\/+$/,""),key=$("syncKey").value.trim();
+ if(!url||!key){alert("請填寫資料庫網址與同步識別碼。");return}
+ localStorage.setItem(SYNC_SETTINGS_KEY,JSON.stringify({url,key}));
+ alert("同步設定已儲存於此裝置。");
+}
+function getSyncSettings(){try{return JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY)||"null")}catch(e){return null}}
+async function syncPush(){
+ const cfg=getSyncSettings();if(!cfg){alert("請先設定並儲存同步設定。");return}
+ if(!confirm("將目前資料上傳至雲端並覆蓋該同步識別碼下的資料？"))return;
+ try{const payload={st,cur,tone,cl,updatedAt:new Date().toISOString()};
+ const r=await fetch(cfg.url+"/"+encodeURIComponent(cfg.key)+".json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ if(!r.ok)throw new Error();alert("上傳完成。其他裝置可用相同設定下載資料。");
+ }catch(e){alert("上傳失敗，請確認資料庫網址、網路及資料庫權限。")}
+}
+async function syncPull(){
+ const cfg=getSyncSettings();if(!cfg){alert("請先設定並儲存同步設定。");return}
+ if(!confirm("下載雲端資料會取代此裝置目前資料，建議先下載備份。確定下載？"))return;
+ try{const r=await fetch(cfg.url+"/"+encodeURIComponent(cfg.key)+".json");
+ if(!r.ok)throw new Error();const d=await r.json();if(!d||!Array.isArray(d.st))throw new Error();
+ st=d.st;cur=d.cur??(st.length?0:null);tone=d.tone||"lively";cl=d.cl||"given";note="";save();render();alert("雲端資料下載完成。");
+ }catch(e){alert("下載失敗：資料不存在、網址錯誤或資料庫權限不允許。")}
+}
+(function loadSyncSettingsUI(){const cfg=getSyncSettings();if(cfg){const u=$("firebaseURL"),k=$("syncKey");if(u)u.value=cfg.url;if(k)k.value=cfg.key}})();
+</script>
+</body>
+</html>
