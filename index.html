@@ -76,16 +76,16 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
 </header>
 <main>
   <aside class="card">
-    <details id="imp" open>
-      <summary>📋 匯入學生名單</summary>
+    <details id="imp">
+      <summary>📋 手動匯入學生名單</summary>
       <p class="hint">每行一位，可貼上「座號 姓名」，或直接從試算表複製。</p>
       <textarea id="paste" style="min-height:75px" placeholder="1 王小明&#10;2 李小華"></textarea>
       <div class="row"><button class="p" onclick="importList()">匯入名單</button><button onclick="demo()">載入範例</button></div>
     </details>
 
-    <details id="peerImp" open class="subPanel">
+    <details id="peerImp" open class="subPanel" style="margin-top:0;border-top:0;padding-top:0">
       <summary>🌱 匯入自評與同儕互評資料</summary>
-      <p class="hint">自動解析六大面向分數與回饋，轉為評語標籤及建議參考。</p>
+      <p class="hint">匯入後將自動把左側名單對齊為與互評表完全一致（保留已寫評語）。</p>
       
       <div style="margin-top:8px">
         <strong style="font-size:12px">方式一：上傳互評彙整表 (.csv)</strong>
@@ -514,40 +514,38 @@ function parseStudentIdentity(rawStr) {
   return { no: "", name: clean, full: clean };
 }
 
-function applyPeerDataToStudent(studentObj, peerRecord) {
+function applyPeerDataToStudent(studentObj, peerRecord, resetTags = false) {
   studentObj.peerData = peerRecord;
-  const sSet = new Set(studentObj.s || []);
-  const wSet = new Set(studentObj.w || []);
-  const kSet = new Set(studentObj.k || []);
+  const sSet = new Set(resetTags ? [] : (studentObj.s || []));
+  const wSet = new Set(resetTags ? [] : (studentObj.w || []));
+  const kSet = new Set(resetTags ? [] : (studentObj.k || []));
 
   const peerScores = peerRecord.peerDimAvg || [];
   const selfScores = peerRecord.selfDimAvg || [];
 
-  // 依據六大面向分數自動對應標籤
   PEER_DIMS.forEach((dim, idx) => {
     const pScore = Number(peerScores[idx] || 0);
     const sScore = Number(selfScores[idx] || 0);
     const refScore = pScore > 0 ? pScore : sScore;
 
     if (refScore >= 4.2) {
-      // 高分亮點：加入前 2 個優點標籤
       dim.sTags.slice(0, 2).forEach(t => sSet.add(t));
     } else if (refScore > 0 && refScore < 3.6) {
-      // 待加強：加入第 1 個待加強與建議標籤
       if (dim.wTags[0]) wSet.add(dim.wTags[0]);
       if (dim.kTags[0]) kSet.add(dim.kTags[0]);
     }
   });
 
-  // 偵測「同儕肯定但自我沒自信」落差
-  const peerAvgTotal = peerScores.filter(v => v > 0).reduce((a, b) => a + b, 0) / (peerScores.filter(v => v > 0).length || 1);
-  const selfAvgTotal = selfScores.filter(v => v > 0).reduce((a, b) => a + b, 0) / (selfScores.filter(v => v > 0).length || 1);
+  const peerValid = peerScores.filter(v => v > 0);
+  const selfValid = selfScores.filter(v => v > 0);
+  const peerAvgTotal = peerValid.length ? peerValid.reduce((a, b) => a + b, 0) / peerValid.length : 0;
+  const selfAvgTotal = selfValid.length ? selfValid.reduce((a, b) => a + b, 0) / selfValid.length : 0;
+
   if (peerAvgTotal >= 4.1 && selfAvgTotal > 0 && (peerAvgTotal - selfAvgTotal) >= 0.6) {
     wSet.add("自信不足");
     kSet.add("自我肯定");
   }
 
-  // 若都沒有觸發建議標籤，預設加入正向鼓勵
   if (kSet.size === 0) {
     kSet.add("持續保持");
   }
@@ -557,30 +555,59 @@ function applyPeerDataToStudent(studentObj, peerRecord) {
   studentObj.k = Array.from(kSet);
 }
 
-function mergePeerRecordsIntoRoster(records) {
-  let matched = 0, added = 0;
-  records.forEach(rec => {
+// =========================================================================
+// 核心對齊函式：確保左側學生名單與方式一 (CSV) 或方式二 (雲端) 名單 100% 一致
+// =========================================================================
+function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
+  const prevCurStudent = (cur != null && st[cur]) ? st[cur] : null;
+  const oldStudents = [...st];
+
+  const alignedList = records.map((rec, idx) => {
     const idInfo = parseStudentIdentity(rec.studentName);
-    let target = st.find(x => (idInfo.no && x.no === idInfo.no) || x.name === idInfo.name || (x.no + " " + x.name) === idInfo.full);
-    if (!target) {
-      target = {
-        no: idInfo.no || String(st.length + 1),
-        name: idInfo.name,
-        s: [], w: [], k: [], c: "", a: ""
-      };
-      st.push(target);
-      added++;
-    } else {
-      matched++;
-    }
-    applyPeerDataToStudent(target, rec);
+    const targetNo = idInfo.no || String(idx + 1);
+    const targetName = idInfo.name;
+
+    // 比對是否已有同一位學生的資料（以便保留手寫評語內容）
+    const existing = oldStudents.find(x =>
+      (idInfo.no && String(Number(x.no)) === idInfo.no && x.name === targetName) ||
+      (x.name === targetName) ||
+      (`${x.no} ${x.name}` === idInfo.full)
+    );
+
+    const studentObj = {
+      no: targetNo,
+      name: targetName,
+      s: existing ? [...(existing.s || [])] : [],
+      w: existing ? [...(existing.w || [])] : [],
+      k: existing ? [...(existing.k || [])] : [],
+      c: existing ? (existing.c || "") : "",
+      a: existing ? (existing.a || "") : ""
+    };
+
+    applyPeerDataToStudent(studentObj, rec, true);
+    return studentObj;
   });
 
-  if (st.length > 0 && cur == null) cur = 0;
+  // 完全取代為與匯入名單一致的清單與順序
+  st = alignedList;
+
+  // 恢復原本正在編輯的學生游標，若無則預設第 1 位
+  if (st.length > 0) {
+    if (prevCurStudent) {
+      const foundIdx = st.findIndex(x => x.name === prevCurStudent.name && x.no === prevCurStudent.no);
+      cur = foundIdx >= 0 ? foundIdx : 0;
+    } else {
+      cur = 0;
+    }
+  } else {
+    cur = null;
+  }
+
   $("imp").open = false;
+  note = "";
   save();
   render();
-  alert(`互評資料匯入完成！\n已更新 ${matched} 位現有學生，新增 ${added} 位學生，並已自動轉換為評語標籤。`);
+  alert(`已依照「${sourceLabel}」完成全班名單對齊！\n目前全班共 ${st.length} 位學生（名單與順序已完全一致，且已自動轉換為評語標籤）。`);
 }
 
 // =========================================================================
@@ -662,7 +689,7 @@ function triggerCSVImport() {
       }
 
       if (!records.length) throw new Error("未解析到任何學生資料");
-      mergePeerRecordsIntoRoster(records);
+      syncRosterExactlyWithPeerRecords(records, "方式一：CSV 檔案名單");
     } catch (err) {
       alert("CSV 匯入失敗：" + err.message);
     }
@@ -712,7 +739,7 @@ async function fetchFromPeerCloud() {
 
     await signInAnonymously(auth);
 
-    // 1. 讀取班級名單設定
+    // 1. 讀取雲端班級名單設定（作為標準順序）
     const roomRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_rooms", roomCode);
     const roomSnap = await getDoc(roomRef);
     let roster = [];
@@ -732,7 +759,6 @@ async function fetchFromPeerCloud() {
       throw new Error(`找不到代碼「${roomCode}」的班級名單或互評紀錄。`);
     }
 
-    // 依填寫人取最新一筆送出紀錄
     const latestByEval = {};
     rawSubs.forEach(sub => {
       if (!sub || !sub.evaluator) return;
@@ -742,7 +768,7 @@ async function fetchFromPeerCloud() {
       }
     });
 
-    // 彙整每位學生的自評與同儕分數
+    // 嚴格依照雲端名單順序建立資料結構
     const cardsMap = {};
     roster.forEach(name => {
       cardsMap[name] = {
@@ -767,14 +793,7 @@ async function fetchFromPeerCloud() {
       if (Array.isArray(sub.partners)) {
         sub.partners.forEach(p => {
           const t = p.target;
-          if (!t) return;
-          if (!cardsMap[t]) {
-            cardsMap[t] = {
-              studentName: t, reviewCount: 0,
-              peerDimSums: [0,0,0,0,0,0], peerDimAvg: [0,0,0,0,0,0], selfDimAvg: [0,0,0,0,0,0],
-              highlights: [], reminders: []
-            };
-          }
+          if (!t || !cardsMap[t]) return;
           cardsMap[t].reviewCount += 1;
           if (Array.isArray(p.dimAvg)) {
             p.dimAvg.forEach((v, i) => cardsMap[t].peerDimSums[i] += Number(v || 0));
@@ -790,15 +809,16 @@ async function fetchFromPeerCloud() {
       }
     });
 
-    const finalRecords = Object.values(cardsMap).map(c => {
+    const finalRecords = roster.map(name => {
+      const c = cardsMap[name];
       if (c.reviewCount > 0) {
         c.peerDimAvg = c.peerDimSums.map(sum => Number((sum / c.reviewCount).toFixed(2)));
       }
       return c;
     });
 
-    msgEl.textContent = `✔ 已成功同步代碼「${roomCode}」（共 ${finalRecords.length} 位學生）`;
-    mergePeerRecordsIntoRoster(finalRecords);
+    msgEl.textContent = `✔ 已與雲端代碼「${roomCode}」名單完全同步（共 ${finalRecords.length} 位）`;
+    syncRosterExactlyWithPeerRecords(finalRecords, `方式二：雲端連線室 ${roomCode}`);
   } catch (err) {
     msgEl.textContent = "❌ 抓取失敗：" + err.message;
     alert("雲端匯入失敗：" + err.message);
@@ -808,7 +828,6 @@ async function fetchFromPeerCloud() {
   }
 }
 
-// 將質性回饋濃縮帶入「導師具體建議（最多30字）」
 function adoptSuggestionFromPeer(rawText) {
   const s = st[cur];
   if (!s) return;
@@ -828,7 +847,6 @@ function adoptSuggestionFromPeer(rawText) {
   render(true);
 }
 
-// 一鍵批次產生全班尚未撰寫的評語初稿
 function batchGenerateAll() {
   if (!st.length) { alert("請先匯入學生名單！"); return; }
   const prevCur = cur;
@@ -901,7 +919,7 @@ function renderPeerReferenceHTML(s) {
   }).join("");
 
   const hlList = (pd.highlights || []).map(txt => `<li>${esc(txt)}</li>`).join("") || "<li>尚無同儕閃光點留言</li>";
-  const remList = (pd.reminders || []).map((txt, idx) => {
+  const remList = (pd.reminders || []).map((txt) => {
     const safeJs = txt.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, " ");
     return `<li>${esc(txt)}<br><button type="button" class="miniBtn" onclick="adoptSuggestionFromPeer('${safeJs}')">↳ 濃縮帶入導師建議</button></li>`;
   }).join("") || "<li>尚無溫柔提醒或自我約定留言</li>";
@@ -910,7 +928,7 @@ function renderPeerReferenceHTML(s) {
     <div class="peerBox">
       <h4>
         <span>🌱 自評與同儕互評彙整參考（已彙整 ${pd.reviewCount || 0} 位同儕）</span>
-        <button type="button" class="miniBtn" onclick="applyPeerDataToStudent(st[cur], st[cur].peerData);save();render(true)">🔄 重新依分數自動勾選標籤</button>
+        <button type="button" class="miniBtn" onclick="applyPeerDataToStudent(st[cur], st[cur].peerData, true);save();render(true)">🔄 重新依分數自動勾選標籤</button>
       </h4>
       <div class="scoreGrid">${scoresHTML}</div>
       <div class="qualGrid">
@@ -932,7 +950,7 @@ function render(keep){
   $("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
   $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${s.no}</span>${s.name}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${s.c.trim()?"✓":"○"}</span></button>`).join("");
   const ed=$("ed");
-  if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請先在左側匯入學生名單，或直接上傳互評 CSV / 連線雲端，<br>再點選學生開始撰寫評語。</div>';return}
+  if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
   ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${s.no} 號 ${s.name}</b>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
