@@ -109,15 +109,20 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
     <div class="row"><button onclick="showExport()">匯出全部</button><button id="clr" onclick="clearAll()">清空</button></div>
 
     <div class="subPanel">
-      <details>
+      <details open>
         <summary>📦 備份與跨裝置同步</summary>
         <div class="row"><button onclick="backupJSON()">下載備份</button><button onclick="restoreJSON()">匯入備份</button></div>
-        <p class="hint">可將備份檔存放在雲端硬碟。跨裝置同步需設定 Firebase Realtime Database。</p>
-        <label style="font-size:12px">Firebase Realtime Database URL</label>
-        <input type="text" id="firebaseURL" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="width:100%">
-        <label style="font-size:12px">同步識別碼（自訂）</label>
-        <input type="text" id="syncKey" placeholder="例如：class2026" style="width:100%">
-        <div class="row"><button onclick="saveSyncSettings()">儲存設定</button><button onclick="syncPull()">下載雲端</button><button onclick="syncPush()">上傳雲端</button></div>
+        <p class="hint" style="margin-top:6px">
+          💡 <strong>換電腦交接提醒：</strong>離開前請按「下載備份」（存成 <code>.json</code> 檔）傳至 Line 或雲端硬碟；在另一台電腦開啟本新版網頁後按「匯入備份」，即可完整還原名單、互評卡與評語進度（將覆蓋該電腦舊紀錄）。
+        </p>
+        <details style="margin-top:6px">
+          <summary style="font-size:12px;color:var(--mu)">進階：設定 Firebase 即時資料庫同步</summary>
+          <label style="font-size:12px;display:block;margin-top:4px">Firebase Realtime Database URL</label>
+          <input type="text" id="firebaseURL" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="width:100%">
+          <label style="font-size:12px">同步識別碼（自訂）</label>
+          <input type="text" id="syncKey" placeholder="例如：class2026" style="width:100%">
+          <div class="row"><button onclick="saveSyncSettings()">儲存設定</button><button onclick="syncPull()">下載雲端</button><button onclick="syncPush()">上傳雲端</button></div>
+        </details>
       </details>
     </div>
   </aside>
@@ -493,9 +498,6 @@ function save(){try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}))
 const $=id=>document.getElementById(id);
 const pick=a=>a[1+Math.floor(Math.random()*(a.length-1))];
 
-// =========================================================================
-// 互評六大面向對照表與標籤智慧轉換規則
-// =========================================================================
 const PEER_DIMS = [
   { name: "品格態度", sTags: ["品德良好", "誠實正直", "守時守信"], wTags: ["說話禮貌"], kTags: ["責任感", "感恩惜福"] },
   { name: "責任自律", sTags: ["負責任", "自律", "專注投入"], wTags: ["時間管理", "做事拖延"], kTags: ["訂定計畫", "善用時間"] },
@@ -555,9 +557,6 @@ function applyPeerDataToStudent(studentObj, peerRecord, resetTags = false) {
   studentObj.k = Array.from(kSet);
 }
 
-// =========================================================================
-// 核心對齊函式：確保左側學生名單與方式一 (CSV) 或方式二 (雲端) 名單 100% 一致
-// =========================================================================
 function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
   const prevCurStudent = (cur != null && st[cur]) ? st[cur] : null;
   const oldStudents = [...st];
@@ -567,7 +566,6 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
     const targetNo = idInfo.no || String(idx + 1);
     const targetName = idInfo.name;
 
-    // 比對是否已有同一位學生的資料（以便保留手寫評語內容）
     const existing = oldStudents.find(x =>
       (idInfo.no && String(Number(x.no)) === idInfo.no && x.name === targetName) ||
       (x.name === targetName) ||
@@ -588,10 +586,8 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
     return studentObj;
   });
 
-  // 完全取代為與匯入名單一致的清單與順序
   st = alignedList;
 
-  // 恢復原本正在編輯的學生游標，若無則預設第 1 位
   if (st.length > 0) {
     if (prevCurStudent) {
       const foundIdx = st.findIndex(x => x.name === prevCurStudent.name && x.no === prevCurStudent.no);
@@ -610,9 +606,6 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
   alert(`已依照「${sourceLabel}」完成全班名單對齊！\n目前全班共 ${st.length} 位學生（名單與順序已完全一致，且已自動轉換為評語標籤）。`);
 }
 
-// =========================================================================
-// 方式一：解析第二份系統匯出的 CSV 檔案
-// =========================================================================
 function parseCSVText(text) {
   const rows = [];
   let row = [], cell = "", inQuotes = false;
@@ -697,9 +690,6 @@ function triggerCSVImport() {
   input.click();
 }
 
-// =========================================================================
-// 方式二：直連第二份系統的 Firebase Firestore 雲端連線室
-// =========================================================================
 async function fetchFromPeerCloud() {
   const roomCode = $("peerRoomCode").value.trim();
   const msgEl = $("cloudFetchMsg");
@@ -739,7 +729,6 @@ async function fetchFromPeerCloud() {
 
     await signInAnonymously(auth);
 
-    // 1. 讀取雲端班級名單設定（作為標準順序）
     const roomRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_rooms", roomCode);
     const roomSnap = await getDoc(roomRef);
     let roster = [];
@@ -747,7 +736,6 @@ async function fetchFromPeerCloud() {
       roster = [...roomSnap.data().students];
     }
 
-    // 2. 讀取該連線室所有繳交紀錄
     const subsCol = collection(db, "artifacts", appId, "public", "data", "peer_eval_submissions");
     const q = query(subsCol, where("roomCode", "==", roomCode));
     const subsSnap = await getDocs(q);
@@ -768,7 +756,6 @@ async function fetchFromPeerCloud() {
       }
     });
 
-    // 嚴格依照雲端名單順序建立資料結構
     const cardsMap = {};
     roster.forEach(name => {
       cardsMap[name] = {
@@ -952,7 +939,7 @@ function render(keep){
   const ed=$("ed");
   if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
-  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${s.no} 號 ${s.name}</b>
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${s.no} 號　${s.name}</b>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}
   ${grp("✨ 優點與表現",SC,"s","s")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
@@ -980,7 +967,7 @@ function showExport(){
   <p class="hint" id="cpm">複製後，在 Google 文件按 Ctrl/⌘ + V 即可貼成 4 欄表格。</p>
   <div id="tb" style="overflow:auto;max-height:60vh;background:#fff;padding:6px;border-radius:8px">${tbl()}</div>`}
 function cpT(){const el=$("tb"),r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);let ok=false;try{ok=document.execCommand("copy")}catch(e){}
-  sel.removeAllRanges();$("cpm").textContent=ok?"已複製 ✓ 請到 Google 文件按 Ctrl/⌘ + V 貼上":"無法自動複製，請手動框選下方表格後複製"}
+  sel.removeAllRanges();$("cpm").textContent=ok?"已複製 ✓　請到 Google 文件按 Ctrl/⌘ + V 貼上":"無法自動複製，請手動框選下方表格後複製"}
 function dl(){const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>學期末學生評語</title></head><body><h2>學期末學生評語</h2>'+tbl()+'</body></html>';
   try{const u=URL.createObjectURL(new Blob(["\ufeff"+html],{type:"application/msword"})),a=document.createElement("a");a.href=u;a.download="學期末學生評語.doc";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$("cpm").textContent="已下載。上傳到 Google 雲端硬碟後，用「Google 文件」開啟即可。"}catch(e){$("cpm").textContent="下載失敗，請改用「複製表格」"}}
 function cp(){const t=st.map(s=>s.no+"\t"+s.name+"\t"+(s.c||"").replace(/\s+/g," ")+"\t"+(s.a||"").replace(/\s+/g," ")).join("\n"),x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();
