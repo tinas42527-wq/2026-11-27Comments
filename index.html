@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>學期末學生評語小幫手</title>
+<title>學期末學生評語小幫手（互評整合版）</title>
 <style>
-:root{--bg:#f6f7f4;--card:#fff;--tx:#1f2a24;--mu:#6b7a70;--bd:#dfe5df;--ac:#2f7d5b;--acs:#e1f1e9;--wn:#b4691f;--wns:#fbeedd;--pk:#6a5acd;--pks:#ebe8fa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748}}
-:root[data-theme="dark"]{--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748}
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1f2a24;--mu:#6b7a70;--bd:#dfe5df;--ac:#2f7d5b;--acs:#e1f1e9;--wn:#b4691f;--wns:#fbeedd;--pk:#6a5acd;--pks:#ebe8fa;--bl:#2c5282;--bls:#ebf4ff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748;--bl:#7fb3f5;--bls:#1e2d3d}}
+:root[data-theme="dark"]{--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748;--bl:#7fb3f5;--bls:#1e2d3d}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
 header{padding:16px 20px 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
@@ -15,17 +15,19 @@ h1{font-size:20px;margin:0}
 .bar{height:8px;background:var(--bd);border-radius:9px;overflow:hidden;min-width:160px;flex:1;max-width:320px}
 .bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
 .prog{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:13px}
-main{display:grid;grid-template-columns:260px 1fr;gap:14px;padding:8px 20px 28px;max-width:1100px;margin:auto}
+main{display:grid;grid-template-columns:280px 1fr;gap:14px;padding:8px 20px 28px;max-width:1160px;margin:auto}
 @media(max-width:760px){main{grid-template-columns:1fr;padding:8px 12px 24px}}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
 button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:9px;padding:6px 12px}
 button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button.b{background:var(--bl);border-color:var(--bl);color:#fff}
 button:hover{filter:brightness(.96)}
-#list{max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:10px}
+#list{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:10px}
 @media(max-width:760px){#list{max-height:220px}}
 .st{display:flex;gap:8px;align-items:center;text-align:left;width:100%;border-radius:9px;padding:7px 10px}
 .st.on{background:var(--acs);border-color:var(--ac)}
 .st .no{color:var(--mu);width:24px;font-size:12px}
+.st .badge{font-size:10px;padding:1px 6px;border-radius:6px;background:var(--bls);color:var(--bl);font-weight:600}
 .st .dot{margin-left:auto;font-size:12px;color:var(--mu)}
 .st.done .dot{color:var(--ac)}
 h3{font-size:14px;margin:14px 0 6px}
@@ -34,63 +36,95 @@ h3{font-size:14px;margin:14px 0 6px}
 .tag.on.s{background:var(--ac);color:#fff;border-color:var(--ac)}
 .tag.on.w{background:var(--wn);color:#fff;border-color:var(--wn)}
 .tag.on.k{background:var(--pk);color:#fff;border-color:var(--pk)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-textarea{width:100%;min-height:150px;border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--tx);resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+textarea{width:100%;min-height:110px;border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--tx);resize:vertical}
 select,input[type=text]{font:inherit;border:1px solid var(--bd);border-radius:8px;padding:5px 8px;background:var(--bg);color:var(--tx)}
 .cnt{color:var(--mu);font-size:13px;margin-left:auto}.cnt.bad{color:var(--wn)}
 .empty{color:var(--mu);text-align:center;padding:40px 10px}
-details{margin-top:10px}summary{cursor:pointer;color:var(--mu);font-size:13px}
-.cat{margin:4px 0}.ch{border:0;background:none;padding:3px 0;font-size:13px;color:var(--mu)}.ch b{color:var(--ac)}.hint{color:var(--mu);font-size:12px}
-.backupPanel{margin-top:12px}.backupPanel input{margin:4px 0 8px}
-@media(max-width:760px){header{padding:12px}h1{font-size:18px}main{gap:10px}.card{padding:12px}button{min-height:42px;padding:8px 12px}.tag{min-height:38px;padding:7px 12px}textarea{font-size:16px;min-height:140px}#list{max-height:38vh}.row{gap:6px}.row button{flex:1}}
+details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;font-size:13px}
+.cat{margin:4px 0}.ch{border:0;background:none;padding:3px 0;font-size:13px;color:var(--mu)}.ch b{color:var(--ac)}.hint{color:var(--mu);font-size:12px;line-height:1.45}
+.subPanel{margin-top:12px;border-top:1px dashed var(--bd);padding-top:10px}
+.subPanel input{margin:4px 0 6px}
+.peerBox{background:var(--bls);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.peerBox h4{margin:0 0 8px;font-size:14px;color:var(--bl);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:10px}
+.scoreItem{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:5px 8px;font-size:12px}
+.scoreItem b{color:var(--tx)}
+.scoreItem span{color:var(--mu);display:block;font-size:11px}
+.qualGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:640px){.qualGrid{grid-template-columns:1fr}}
+.qualCard{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:12.5px}
+.qualCard h5{margin:0 0 4px;font-size:12px;color:var(--ac)}
+.qualCard.rem h5{color:var(--wn)}
+.qualCard ul{margin:0;padding-left:16px}
+.qualCard li{margin-bottom:4px}
+.miniBtn{font-size:11px;padding:3px 8px;border-radius:6px;margin-top:4px;background:var(--acs);color:var(--ac);border-color:var(--ac)}
 
-/* Mobile layout repair: import/sample panel visibility and touch-friendly controls */
 @media(max-width:760px){
   html,body{width:100%;max-width:100%;overflow-x:hidden}
   main{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;padding-left:10px;padding-right:10px}
   main>aside,main>section{min-width:0;width:100%;max-width:100%}
-  aside.card{display:block;overflow:visible}
-  #imp{display:block;width:100%;max-width:100%;overflow:visible}
-  #imp summary{display:list-item;padding:8px 2px;font-size:15px;color:var(--tx);font-weight:600}
-  #imp p{margin:8px 0}
-  #paste{display:block;width:100%;max-width:100%;min-width:0;min-height:110px}
-  #imp .row{display:flex;width:100%;flex-wrap:wrap}
-  #imp .row button{min-width:0;flex:1 1 40%}
-  #list{width:100%;max-width:100%;max-height:38vh;overflow-y:auto;overflow-x:hidden}
-  .backupPanel{width:100%;max-width:100%;min-width:0}
-  .backupPanel input{width:100%;max-width:100%;min-width:0}
-  .backupPanel .row{display:flex;flex-wrap:wrap}
-  .backupPanel .row button{flex:1 1 40%;min-width:0}
-  textarea,input,select{max-width:100%;min-width:0}
+  button{min-height:40px;padding:8px 12px}.tag{min-height:36px;padding:6px 12px}
+  textarea,input,select{font-size:16px;max-width:100%;min-width:0}
 }
 </style>
 </head>
 <body>
 <header>
-  <h1>📝 學期末學生評語小幫手</h1>
+  <h1>📝 學期末學生評語小幫手（互評整合版）</h1>
   <div class="prog"><span id="pt">0 / 0 完成</span><div class="bar"><i id="pb"></i></div></div>
 </header>
 <main>
   <aside class="card">
     <details id="imp" open>
-      <summary>📋 匯入學生名單（點此展開／收合）</summary>
+      <summary>📋 匯入學生名單</summary>
       <p class="hint">每行一位，可貼上「座號 姓名」，或直接從試算表複製。</p>
-      <textarea id="paste" style="min-height:90px" placeholder="1 王小明&#10;2 李小華"></textarea>
-      <div class="row"><button class="p" onclick="importList()">匯入</button><button onclick="demo()">載入範例</button></div>
+      <textarea id="paste" style="min-height:75px" placeholder="1 王小明&#10;2 李小華"></textarea>
+      <div class="row"><button class="p" onclick="importList()">匯入名單</button><button onclick="demo()">載入範例</button></div>
     </details>
+
+    <details id="peerImp" open class="subPanel">
+      <summary>🌱 匯入自評與同儕互評資料</summary>
+      <p class="hint">自動解析六大面向分數與回饋，轉為評語標籤及建議參考。</p>
+      
+      <div style="margin-top:8px">
+        <strong style="font-size:12px">方式一：上傳互評彙整表 (.csv)</strong>
+        <div class="row" style="margin-top:4px">
+          <button class="b" style="width:100%" onclick="triggerCSVImport()">📂 選擇 CSV 檔案匯入</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
+        <strong style="font-size:12px">方式二：雲端連線室即時抓取</strong>
+        <input type="text" id="peerRoomCode" value="201-1151" placeholder="輸入班級代碼，如 201-1151" style="width:100%">
+        <div class="row" style="margin-top:4px">
+          <button class="b" style="width:100%" id="btnCloudFetch" onclick="fetchFromPeerCloud()">☁️ 從互評雲端匯入全班資料</button>
+        </div>
+        <p class="hint" id="cloudFetchMsg" style="margin:4px 0 0"></p>
+      </div>
+    </details>
+
     <div id="list"></div>
+    <div class="row"><button onclick="batchGenerateAll()" class="p" style="width:100%">⚡ 一鍵批次產生全班初稿</button></div>
     <div class="row"><button onclick="showExport()">匯出全部</button><button id="clr" onclick="clearAll()">清空</button></div>
-  <div class="card backupPanel"><h3>📦 備份與同步</h3>
-<div class="row"><button onclick="backupJSON()">下載備份</button><button onclick="restoreJSON()">匯入備份</button></div>
-<p class="hint">可將備份檔存放在雲端硬碟，再於其他裝置匯入。跨裝置同步需設定 Firebase Realtime Database。</p>
-<details><summary>設定跨裝置同步</summary>
-<label>Firebase Realtime Database URL</label><input type="text" id="firebaseURL" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="width:100%">
-<label>同步識別碼（自訂）</label><input type="text" id="syncKey" placeholder="例如：class2026" style="width:100%">
-<div class="row"><button onclick="saveSyncSettings()">儲存設定</button><button onclick="syncPull()">下載雲端資料</button><button onclick="syncPush()">上傳至雲端</button></div>
-<p class="hint">資料同步以識別碼為路徑。請使用有存取限制的 Firebase 資料庫，勿存放公開可讀資料。</p></details></div>
-</aside>
+
+    <div class="subPanel">
+      <details>
+        <summary>📦 備份與跨裝置同步</summary>
+        <div class="row"><button onclick="backupJSON()">下載備份</button><button onclick="restoreJSON()">匯入備份</button></div>
+        <p class="hint">可將備份檔存放在雲端硬碟。跨裝置同步需設定 Firebase Realtime Database。</p>
+        <label style="font-size:12px">Firebase Realtime Database URL</label>
+        <input type="text" id="firebaseURL" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="width:100%">
+        <label style="font-size:12px">同步識別碼（自訂）</label>
+        <input type="text" id="syncKey" placeholder="例如：class2026" style="width:100%">
+        <div class="row"><button onclick="saveSyncSettings()">儲存設定</button><button onclick="syncPull()">下載雲端</button><button onclick="syncPush()">上傳雲端</button></div>
+      </details>
+    </div>
+  </aside>
+
   <section class="card" id="ed"></section>
 </main>
+
 <script>
 const MAX=50,MAXA=30;
 const S=[["學習認真","上課專心，作業扎實","學習態度認真","聽課專注，筆記完整"],
@@ -136,6 +170,7 @@ const S=[["學習認真","上課專心，作業扎實","學習態度認真","聽
 ["課堂表現","課堂參與度高","上課反應快，常回答問題"],
 ["專題表現","專題報告用心完整","做報告認真有想法"],
 ["競賽表現","在競賽中表現亮眼","敢於參加比賽"]];
+
 const W=[["專注力","上課偶爾分心","專注時間可再拉長","課堂上有時恍神"],
 ["作業繳交","作業偶有遲交","作業要養成準時繳交","作業完成度可再加強"],
 ["作息出席","遲到請假稍多","作息需要規律一些","到校時間不太穩定"],
@@ -162,6 +197,7 @@ const W=[["專注力","上課偶爾分心","專注時間可再拉長","課堂上
 ["閱讀不足","課外閱讀可增加","閱讀量可再提升"],
 ["說話禮貌","與人應對可更有禮","言語宜多斟酌"],
 ["學習態度","學習態度需再積極","對課業可再多用心"]];
+
 const K=[["持續保持","希望繼續保持","下學期繼續加油","維持現在的好習慣"],
 ["設定目標","替自己訂個小目標","把目標寫下來去達成"],
 ["挑戰自我","多給自己一些挑戰","期待你嘗試更多事"],
@@ -182,6 +218,7 @@ const K=[["持續保持","希望繼續保持","下學期繼續加油","維持現
 ["善用時間","善用時間，別拖延","有計畫地分配時間"],
 ["珍惜時光","珍惜時間，把握學習"],
 ["堅持運動","養成運動習慣","多動一動保持體力"]];
+
 let note="";
 S.push(["學習效率","吸收快，學習很有效率","讀書有方法，效率高"],
 ["課後複習","課後會主動複習","習慣預習複習，基礎穩"],
@@ -205,6 +242,7 @@ S.push(["學習效率","吸收快，學習很有效率","讀書有方法，效�
 ["體能表現","體能好，有活力","在球隊表現出色"],
 ["生活規律","生活作息規律","個人物品整理得很好"],
 ["時間掌握","時間掌握得很好","讀書與休息安排得宜"]);
+
 W.push(["缺乏動力","學習動力需再提升","對課業較無衝勁"],
 ["作答不完整","作答常不夠完整","解題步驟可寫清楚"],
 ["偏科","有些科目比較吃力","各科表現可更平均"],
@@ -224,6 +262,7 @@ W.push(["缺乏動力","學習動力需再提升","對課業較無衝勁"],
 ["沉迷遊戲","遊戲時間偏多，需要節制"],
 ["過度依賴","凡事較依賴他人，要學會獨立","遇事可多自己思考"],
 ["完美主義","對自己要求偏高，要懂得放鬆","別給自己太大壓力"]);
+
 K.push(["訂定計畫","擬定每週讀書計畫","學習進度要有規劃"],
 ["做好預習","養成預習複習的習慣","上課前先看一遍"],
 ["訂正檢討","錯題確實訂正","把不會的弄懂再往前"],
@@ -241,6 +280,7 @@ K.push(["訂定計畫","擬定每週讀書計畫","學習進度要有規劃"],
 ["自我要求","對自己多一點要求","把標準再拉高一點"],
 ["放鬆心情","學會放鬆，別給自己太大壓力","適度休息，勞逸結合"],
 ["挑戰難題","試著挑戰更難的題目","多練習不同題型"]);
+
 const LVT=[`學習認真:上課專心到讓老師想按讚/作業交得超紮實
 成績進步:成績一路往上衝，努力老師都看到了
 自主學習:不用老師催就自己衝進度，超自律
@@ -388,12 +428,14 @@ const LVT=[`學習認真:上課專心到讓老師想按讚/作業交得超紮實
 自我要求:把標準再拉高一點
 放鬆心情:學會放鬆，別壓力山大
 挑戰難題:試著挑戰難題吧`].map(t=>{const o={};t.split("\n").forEach(l=>{const i=l.indexOf(":");o[l.slice(0,i)]=l.slice(i+1).split("/")});return o});
+
 const TN={warm:{e:"。",tr:"不過，",bj:"；",end:"下學期繼續加油。"},
 formal:{e:"。",tr:"惟",bj:"；",end:"期許持續精進。"},
 lively:{e:"！",tr:"不過，",bj:"，",end:"下學期繼續加油喔！",tail:["老師看好你！","老師為你加油！"],lv:1},
 humor:{e:"！",tr:"小小提醒：",bj:"，",end:"下學期繼續閃閃發亮！",tail:["老師幫你按讚！","期待你下學期的新劇情！"],lv:1},
 cheer:{e:"！",tr:"還要再加把勁：",bj:"，",end:"下學期衝衝衝！",tail:["老師永遠挺你！","加油，你一定行！"],lv:1},
 gentle:{e:"。",tr:"老師想輕輕提醒：",bj:"，",end:"老師會一直支持你。",tail:["老師很開心有你。"]}};
+
 const SH={};
 (()=>{const D=`睡眠充足|每天睡足七小時|睡眠充足，精神才好|每天睡飽飽，上課才有精神
 手機自律|睡前一小時不碰手機|訂下手機使用時間|睡前放下手機，早點見周公
@@ -421,6 +463,7 @@ const SH={};
 學習夥伴|找同學組讀書小組互相提醒|與同學互相督促學習|找個讀書夥伴，互相打氣更有動力
 家人互動|多與家人聊聊、分擔家務|多陪伴家人|多陪陪家人，幫忙分擔家務
 專心聽課|上課先把重點聽懂|上課手機收好，專心聽課|上課專心聽，回家省時間`;D.split("\n").forEach(l=>{const p=l.split("|");K.push([p[0],p[1],p[2]]);LVT[2][p[0]]=[p[3]]})})();
+
 function mk(L,sp){const u=new Set(),o=[];for(const c in sp){const ns=sp[c].split(" ").filter(n=>L.some(x=>x[0]==n));ns.forEach(n=>u.add(n));o.push([c,ns])}
   const r=L.map(x=>x[0]).filter(n=>!u.has(n));if(r.length)o.push(["其他",r]);return o}
 const SC=mk(S,{"學業表現":"學習認真 成績進步 自主學習 主動發問 學習效率 課後複習 作業品質 進步幅度 考試表現 課堂表現 筆記整理 專注投入 積極進取 好奇心強",
@@ -449,31 +492,375 @@ try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d){st=d.st||[];cu
 function save(){try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}))}catch(e){}}
 const $=id=>document.getElementById(id);
 const pick=a=>a[1+Math.floor(Math.random()*(a.length-1))];
+
+// =========================================================================
+// 互評六大面向對照表與標籤智慧轉換規則
+// =========================================================================
+const PEER_DIMS = [
+  { name: "品格態度", sTags: ["品德良好", "誠實正直", "守時守信"], wTags: ["說話禮貌"], kTags: ["責任感", "感恩惜福"] },
+  { name: "責任自律", sTags: ["負責任", "自律", "專注投入"], wTags: ["時間管理", "做事拖延"], kTags: ["訂定計畫", "善用時間"] },
+  { name: "情緒韌性", sTags: ["情緒穩定", "堅持毅力"], wTags: ["情緒管理", "抗壓性"], kTags: ["情緒調適", "情緒出口"] },
+  { name: "合作協作", sTags: ["團隊合作", "樂於助人", "人際融洽"], wTags: ["分組參與"], kTags: ["合作學習", "主動服務"] },
+  { name: "主動思考", sTags: ["思考靈活", "主動發問", "好奇心強"], wTags: ["主動發言", "學習方法"], kTags: ["多發言", "挑戰自我"] },
+  { name: "同理關懷", sTags: ["體貼他人", "包容大方", "同儕支持"], wTags: ["人際相處"], kTags: ["同理溝通", "友善待人"] }
+];
+
+function parseStudentIdentity(rawStr) {
+  const clean = String(rawStr || "").trim();
+  const match = clean.match(/^0*(\d+)[\s,，\t-]*(.+)$/);
+  if (match) {
+    return { no: match[1], name: match[2].trim(), full: clean };
+  }
+  return { no: "", name: clean, full: clean };
+}
+
+function applyPeerDataToStudent(studentObj, peerRecord) {
+  studentObj.peerData = peerRecord;
+  const sSet = new Set(studentObj.s || []);
+  const wSet = new Set(studentObj.w || []);
+  const kSet = new Set(studentObj.k || []);
+
+  const peerScores = peerRecord.peerDimAvg || [];
+  const selfScores = peerRecord.selfDimAvg || [];
+
+  // 依據六大面向分數自動對應標籤
+  PEER_DIMS.forEach((dim, idx) => {
+    const pScore = Number(peerScores[idx] || 0);
+    const sScore = Number(selfScores[idx] || 0);
+    const refScore = pScore > 0 ? pScore : sScore;
+
+    if (refScore >= 4.2) {
+      // 高分亮點：加入前 2 個優點標籤
+      dim.sTags.slice(0, 2).forEach(t => sSet.add(t));
+    } else if (refScore > 0 && refScore < 3.6) {
+      // 待加強：加入第 1 個待加強與建議標籤
+      if (dim.wTags[0]) wSet.add(dim.wTags[0]);
+      if (dim.kTags[0]) kSet.add(dim.kTags[0]);
+    }
+  });
+
+  // 偵測「同儕肯定但自我沒自信」落差
+  const peerAvgTotal = peerScores.filter(v => v > 0).reduce((a, b) => a + b, 0) / (peerScores.filter(v => v > 0).length || 1);
+  const selfAvgTotal = selfScores.filter(v => v > 0).reduce((a, b) => a + b, 0) / (selfScores.filter(v => v > 0).length || 1);
+  if (peerAvgTotal >= 4.1 && selfAvgTotal > 0 && (peerAvgTotal - selfAvgTotal) >= 0.6) {
+    wSet.add("自信不足");
+    kSet.add("自我肯定");
+  }
+
+  // 若都沒有觸發建議標籤，預設加入正向鼓勵
+  if (kSet.size === 0) {
+    kSet.add("持續保持");
+  }
+
+  studentObj.s = Array.from(sSet);
+  studentObj.w = Array.from(wSet);
+  studentObj.k = Array.from(kSet);
+}
+
+function mergePeerRecordsIntoRoster(records) {
+  let matched = 0, added = 0;
+  records.forEach(rec => {
+    const idInfo = parseStudentIdentity(rec.studentName);
+    let target = st.find(x => (idInfo.no && x.no === idInfo.no) || x.name === idInfo.name || (x.no + " " + x.name) === idInfo.full);
+    if (!target) {
+      target = {
+        no: idInfo.no || String(st.length + 1),
+        name: idInfo.name,
+        s: [], w: [], k: [], c: "", a: ""
+      };
+      st.push(target);
+      added++;
+    } else {
+      matched++;
+    }
+    applyPeerDataToStudent(target, rec);
+  });
+
+  if (st.length > 0 && cur == null) cur = 0;
+  $("imp").open = false;
+  save();
+  render();
+  alert(`互評資料匯入完成！\n已更新 ${matched} 位現有學生，新增 ${added} 位學生，並已自動轉換為評語標籤。`);
+}
+
+// =========================================================================
+// 方式一：解析第二份系統匯出的 CSV 檔案
+// =========================================================================
+function parseCSVText(text) {
+  const rows = [];
+  let row = [], cell = "", inQuotes = false;
+  const cleanText = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i], next = cleanText[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') { cell += '"'; i++; }
+      else if (ch === '"') { inQuotes = false; }
+      else { cell += ch; }
+    } else {
+      if (ch === '"') { inQuotes = true; }
+      else if (ch === ',') { row.push(cell); cell = ""; }
+      else if (ch === '\r' && next === '\n') { row.push(cell); rows.push(row); row = []; cell = ""; i++; }
+      else if (ch === '\n' || ch === '\r') { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else { cell += ch; }
+    }
+  }
+  if (cell.length > 0 || row.length > 0) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+function triggerCSVImport() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".csv,text/csv";
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const rows = parseCSVText(rawText);
+      if (rows.length < 2) throw new Error("CSV 內容為空");
+
+      const headers = rows[0].map(h => h.trim());
+      const idxName = headers.findIndex(h => h.includes("座號姓名"));
+      const idxPeerCount = headers.findIndex(h => h.includes("被同儕評量人數"));
+      const idxPeerStart = headers.findIndex(h => h.includes("同儕平均_品格態度"));
+      const idxSelfStart = headers.findIndex(h => h.includes("自我檢核_品格態度"));
+      const idxHighlights = headers.findIndex(h => h.includes("閃光點"));
+      const idxReminders = headers.findIndex(h => h.includes("溫柔提醒"));
+
+      if (idxName < 0 || idxPeerStart < 0) {
+        throw new Error("找不到「座號姓名」或「同儕平均_品格態度」欄位，請確認是互評系統匯出的 CSV 檔案。");
+      }
+
+      const records = [];
+      for (let r = 1; r < rows.length; r++) {
+        const cols = rows[r];
+        const studentName = (cols[idxName] || "").trim();
+        if (!studentName) continue;
+
+        const reviewCount = idxPeerCount >= 0 ? Number(cols[idxPeerCount] || 0) : 0;
+        const peerDimAvg = [0, 1, 2, 3, 4, 5].map(offset => Number(cols[idxPeerStart + offset] || 0));
+        const selfDimAvg = idxSelfStart >= 0
+          ? [0, 1, 2, 3, 4, 5].map(offset => Number(cols[idxSelfStart + offset] || 0))
+          : [0, 0, 0, 0, 0, 0];
+
+        const highlights = idxHighlights >= 0 && cols[idxHighlights]
+          ? cols[idxHighlights].split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+          : [];
+        const reminders = idxReminders >= 0 && cols[idxReminders]
+          ? cols[idxReminders].split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+          : [];
+
+        records.push({
+          studentName,
+          reviewCount,
+          peerDimAvg,
+          selfDimAvg,
+          highlights,
+          reminders
+        });
+      }
+
+      if (!records.length) throw new Error("未解析到任何學生資料");
+      mergePeerRecordsIntoRoster(records);
+    } catch (err) {
+      alert("CSV 匯入失敗：" + err.message);
+    }
+  };
+  input.click();
+}
+
+// =========================================================================
+// 方式二：直連第二份系統的 Firebase Firestore 雲端連線室
+// =========================================================================
+async function fetchFromPeerCloud() {
+  const roomCode = $("peerRoomCode").value.trim();
+  const msgEl = $("cloudFetchMsg");
+  const btn = $("btnCloudFetch");
+  if (!roomCode) { alert("請輸入班級連線代碼（例如：201-1151）"); return; }
+
+  btn.disabled = true;
+  btn.textContent = "⏳ 連線抓取中...";
+  msgEl.textContent = "正在連線至互評雲端資料庫...";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAjlFZJgFDtD39P7KoYhBn_mljeafVAA94",
+    authDomain: "student-e0fdc.firebaseapp.com",
+    projectId: "student-e0fdc",
+    storageBucket: "student-e0fdc.firebasestorage.app",
+    messagingSenderId: "389244817715",
+    appId: "1:389244817715:web:2e9ab12f0edf6122c2ee46"
+  };
+
+  try {
+    const [
+      { initializeApp, getApps },
+      { getAuth, signInAnonymously },
+      { getFirestore, doc, getDoc, collection, getDocs, query, where }
+    ] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+    ]);
+
+    const appName = "peer_bridge_app";
+    const existing = getApps().find(a => a.name === appName);
+    const app = existing || initializeApp(firebaseConfig, appName);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const appId = "student-e0fdc";
+
+    await signInAnonymously(auth);
+
+    // 1. 讀取班級名單設定
+    const roomRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_rooms", roomCode);
+    const roomSnap = await getDoc(roomRef);
+    let roster = [];
+    if (roomSnap.exists() && Array.isArray(roomSnap.data().students)) {
+      roster = [...roomSnap.data().students];
+    }
+
+    // 2. 讀取該連線室所有繳交紀錄
+    const subsCol = collection(db, "artifacts", appId, "public", "data", "peer_eval_submissions");
+    const q = query(subsCol, where("roomCode", "==", roomCode));
+    const subsSnap = await getDocs(q);
+
+    const rawSubs = [];
+    subsSnap.forEach(d => rawSubs.push(d.data()));
+
+    if (!roster.length && !rawSubs.length) {
+      throw new Error(`找不到代碼「${roomCode}」的班級名單或互評紀錄。`);
+    }
+
+    // 依填寫人取最新一筆送出紀錄
+    const latestByEval = {};
+    rawSubs.forEach(sub => {
+      if (!sub || !sub.evaluator) return;
+      if (!roster.includes(sub.evaluator)) roster.push(sub.evaluator);
+      if (!latestByEval[sub.evaluator] || (sub.clientTimestamp || 0) > (latestByEval[sub.evaluator].clientTimestamp || 0)) {
+        latestByEval[sub.evaluator] = sub;
+      }
+    });
+
+    // 彙整每位學生的自評與同儕分數
+    const cardsMap = {};
+    roster.forEach(name => {
+      cardsMap[name] = {
+        studentName: name,
+        reviewCount: 0,
+        peerDimSums: [0, 0, 0, 0, 0, 0],
+        peerDimAvg: [0, 0, 0, 0, 0, 0],
+        selfDimAvg: [0, 0, 0, 0, 0, 0],
+        highlights: [],
+        reminders: []
+      };
+    });
+
+    Object.values(latestByEval).forEach(sub => {
+      const ev = sub.evaluator;
+      if (cardsMap[ev] && sub.selfEval) {
+        if (Array.isArray(sub.selfEval.dimAvg)) cardsMap[ev].selfDimAvg = [...sub.selfEval.dimAvg];
+        if (sub.selfEval.reminder && sub.selfEval.reminder.trim()) {
+          cardsMap[ev].reminders.push(`【自我約定】${sub.selfEval.reminder.trim()}`);
+        }
+      }
+      if (Array.isArray(sub.partners)) {
+        sub.partners.forEach(p => {
+          const t = p.target;
+          if (!t) return;
+          if (!cardsMap[t]) {
+            cardsMap[t] = {
+              studentName: t, reviewCount: 0,
+              peerDimSums: [0,0,0,0,0,0], peerDimAvg: [0,0,0,0,0,0], selfDimAvg: [0,0,0,0,0,0],
+              highlights: [], reminders: []
+            };
+          }
+          cardsMap[t].reviewCount += 1;
+          if (Array.isArray(p.dimAvg)) {
+            p.dimAvg.forEach((v, i) => cardsMap[t].peerDimSums[i] += Number(v || 0));
+          }
+          if (p.highlight && p.highlight.trim()) {
+            const label = String.fromCharCode(65 + cardsMap[t].highlights.length);
+            cardsMap[t].highlights.push(`【夥伴${label}】${p.highlight.trim()}`);
+          }
+          if (p.reminder && p.reminder.trim()) {
+            cardsMap[t].reminders.push(`【夥伴祝福】${p.reminder.trim()}`);
+          }
+        });
+      }
+    });
+
+    const finalRecords = Object.values(cardsMap).map(c => {
+      if (c.reviewCount > 0) {
+        c.peerDimAvg = c.peerDimSums.map(sum => Number((sum / c.reviewCount).toFixed(2)));
+      }
+      return c;
+    });
+
+    msgEl.textContent = `✔ 已成功同步代碼「${roomCode}」（共 ${finalRecords.length} 位學生）`;
+    mergePeerRecordsIntoRoster(finalRecords);
+  } catch (err) {
+    msgEl.textContent = "❌ 抓取失敗：" + err.message;
+    alert("雲端匯入失敗：" + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "☁️ 從互評雲端匯入全班資料";
+  }
+}
+
+// 將質性回饋濃縮帶入「導師具體建議（最多30字）」
+function adoptSuggestionFromPeer(rawText) {
+  const s = st[cur];
+  if (!s) return;
+  let clean = rawText
+    .replace(/^【[^】]+】/, "")
+    .replace(/^(你其實很有想法，如果下學期可以|謝謝你這學期的真誠與幫忙，下學期試著|你已經做得很好了，別給自己太大壓力，偶爾可以|很喜歡跟你同組合作，期待下學期看到你更展現|這學期我已經很努力了，下學期我想試著調整|給下學期的自己一個小約定：)/, "")
+    .replace(/[！!。．\s]+$/g, "")
+    .trim();
+
+  if ([...clean].length > MAXA) {
+    clean = [...clean].slice(0, MAXA - 1).join("") + "。";
+  } else if (clean && !/[。！]$/.test(clean)) {
+    clean += "。";
+  }
+  s.a = clean;
+  save();
+  render(true);
+}
+
+// 一鍵批次產生全班尚未撰寫的評語初稿
+function batchGenerateAll() {
+  if (!st.length) { alert("請先匯入學生名單！"); return; }
+  const prevCur = cur;
+  let count = 0;
+  st.forEach((student, idx) => {
+    if (!student.c || !student.c.trim()) {
+      cur = idx;
+      gen(true);
+      count++;
+    }
+  });
+  cur = prevCur ?? 0;
+  save();
+  render();
+  alert(`已為 ${count} 位尚未撰寫的學生自動產生評語與建議初稿！`);
+}
+
 function importList(){
   const ls=$("paste").value.split(/\n/).map(x=>x.trim()).filter(Boolean);let n=0;
   ls.forEach((l,i)=>{const p=l.split(/[\s,，\t]+/).filter(Boolean);let no,name;
-    if(/^\d+$/.test(p[0])&&p[1]){no=p[0];name=p.slice(1).join("")}else{no=String(st.length+1);name=p.join("")}
+    if(/^\d+$/.test(p[0])&&p[1]){no=String(Number(p[0]));name=p.slice(1).join("")}else{no=String(st.length+1);name=p.join("")}
     if(name){st.push({no,name,s:[],w:[],k:[],c:"",a:""});n++}});
   if(n){cur=cur??0;$("paste").value="";$("imp").open=false}
   save();render()}
 function demo(){$("paste").value="1 王小明\n2 李小華\n3 陳美玲\n4 林志偉\n5 張雅婷";importList()}
 function clearAll(){
-  // 改為單次點擊後跳出確認視窗，避免原本必須在 4 秒內連按兩次造成誤會。
-  if(!window.confirm("確定要清空所有學生名單與評語嗎？此操作無法復原。")) return;
-
-  st=[];
-  cur=null;
-  note="";
-  $("paste").value="";
-  $("imp").open=true;
-  save();
-  render();
-
-  const b=$("clr");
-  b.textContent="已清空";
-  setTimeout(()=>{ if(b.isConnected) b.textContent="清空"; },1500);
+  if(!window.confirm("確定要清空所有學生名單、互評資料與評語嗎？此操作無法復原。")) return;
+  st=[];cur=null;note="";$("paste").value="";$("imp").open=true;save();render();
+  const b=$("clr");b.textContent="已清空";setTimeout(()=>{ if(b.isConnected) b.textContent="清空"; },1500);
 }
-function gen(){
+
+function gen(silent){
   const s=st[cur];if(!s)return;
   const rnd=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),f=(L,k)=>L.find(x=>x[0]==k),len=t=>[...t].length;
   const T=TN[tone]||TN.warm,SRC=T.lv?[S,W,K].map((L,i)=>L.map(x=>{const y=LVT[i][x[0]];return y?[x[0],...y]:x})):[S,W,K],warm=tone!="formal",nm=warm?(cl=="full"?s.name:cl=="tong"?s.name+"同學":(s.name.length>2?s.name.slice(1):s.name)):s.name+"同學";
@@ -493,23 +880,63 @@ function gen(){
     if(u.length>au){au=u.length;ba=u.join("，")+T.e}}
   if(au<1||!ba)ba=len(T.end)<=MAXA?T.end:"";
   note=bu>=0&&bu<total?"已勾選 "+total+" 項，受字數限制採用 "+bu+" 項（優先日常生活），重按會換組合":"";
-  s.c=best;s.a=ba;save();render(true)}
+  s.c=best;s.a=ba;
+  if(!silent){save();render(true)}
+}
+
 function tog(g,k){const s=st[cur];const a=s[g];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();render(true)}
 function sel(i){cur=i;note="";save();render()}
 function grp(title,cats,g,cl){let h=`<h3>${title}</h3>`;
   cats.forEach(c=>{const k=g+c[0],n=c[1].filter(x=>st[cur][g].includes(x)).length;
     h+=`<div class="cat"><button class="ch" onclick="SH['${k}']=!SH['${k}'];render(true)">${SH[k]?"▸":"▾"} ${c[0]}${n?` <b>(${n})</b>`:""}</button>`+(SH[k]?"":`<div class="tags">`+c[1].map(x=>`<button class="tag ${cl} ${st[cur][g].includes(x)?"on":""}" onclick="tog('${g}','${x}')">${x}</button>`).join("")+`</div>`)+`</div>`});
   return h}
+
+function renderPeerReferenceHTML(s) {
+  if (!s.peerData) return "";
+  const pd = s.peerData;
+  const scoresHTML = PEER_DIMS.map((d, i) => {
+    const pVal = pd.peerDimAvg?.[i] ? pd.peerDimAvg[i].toFixed(1) : "-";
+    const sVal = pd.selfDimAvg?.[i] ? pd.selfDimAvg[i].toFixed(1) : "-";
+    return `<div class="scoreItem"><b>${d.name}：${pVal}</b><span>自評 ${sVal}</span></div>`;
+  }).join("");
+
+  const hlList = (pd.highlights || []).map(txt => `<li>${esc(txt)}</li>`).join("") || "<li>尚無同儕閃光點留言</li>";
+  const remList = (pd.reminders || []).map((txt, idx) => {
+    const safeJs = txt.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, " ");
+    return `<li>${esc(txt)}<br><button type="button" class="miniBtn" onclick="adoptSuggestionFromPeer('${safeJs}')">↳ 濃縮帶入導師建議</button></li>`;
+  }).join("") || "<li>尚無溫柔提醒或自我約定留言</li>";
+
+  return `
+    <div class="peerBox">
+      <h4>
+        <span>🌱 自評與同儕互評彙整參考（已彙整 ${pd.reviewCount || 0} 位同儕）</span>
+        <button type="button" class="miniBtn" onclick="applyPeerDataToStudent(st[cur], st[cur].peerData);save();render(true)">🔄 重新依分數自動勾選標籤</button>
+      </h4>
+      <div class="scoreGrid">${scoresHTML}</div>
+      <div class="qualGrid">
+        <div class="qualCard">
+          <h5>💌 同學眼中的閃光點</h5>
+          <ul>${hlList}</ul>
+        </div>
+        <div class="qualCard rem">
+          <h5>🧭 溫柔提醒與自我約定（點擊可帶入建議）</h5>
+          <ul>${remList}</ul>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render(keep){
   const done=st.filter(s=>s.c.trim()).length;
   $("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
-  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${s.no}</span>${s.name}<span class="dot">${s.c.trim()?"✓":"○"}</span></button>`).join("");
+  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${s.no}</span>${s.name}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${s.c.trim()?"✓":"○"}</span></button>`).join("");
   const ed=$("ed");
-  if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請先在左側匯入學生名單，<br>再點選學生開始撰寫評語。</div>';return}
+  if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請先在左側匯入學生名單，或直接上傳互評 CSV / 連線雲端，<br>再點選學生開始撰寫評語。</div>';return}
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
-  const ta=document.activeElement&&document.activeElement.id=="cm";
-  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><b style="font-size:18px">${s.no} 號　${s.name}</b>
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${s.no} 號 ${s.name}</b>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
+  ${renderPeerReferenceHTML(s)}
   ${grp("✨ 優點與表現",SC,"s","s")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
   <div class="row"><label>語氣 <select onchange="tone=this.value;save()"><option value="lively" ${tone=="lively"?"selected":""}>活潑親切（高中老師）</option><option value="humor" ${tone=="humor"?"selected":""}>幽默俏皮</option><option value="cheer" ${tone=="cheer"?"selected":""}>熱血加油</option><option value="gentle" ${tone=="gentle"?"selected":""}>溫柔貼心</option><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="formal" ${tone=="formal"?"selected":""}>簡潔正式</option></select></label>
   <label>稱呼 <select onchange="cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
@@ -518,8 +945,9 @@ function render(keep){
   <textarea id="cm" oninput="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${s.c}</textarea>
   <div class="row"><span class="hint">${note}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} 字</span></div>
   <h3>導師具體建議（最多 30 字）</h3>
-  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="勾選「導師建議方向」後按「產生評語」，或直接手寫。">${s.a||""}</textarea>
+  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="勾選「導師建議方向」後按「產生評語」，或從上方互評卡帶入。">${s.a||""}</textarea>
   <div class="row"><span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} 字</span></div>`}
+
 function updA(t){const s=st[cur];s.a=t.value;const n=[...s.a].length;$("cna").textContent=n+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");save()}
 function upd(t){const s=st[cur];s.c=t.value;const n=[...s.c].length;$("cn").textContent=n+" 字";$("cn").className="cnt "+(n>MAX?"bad":"");save();
   const done=st.filter(x=>x.c.trim()).length;$("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%"}
@@ -534,7 +962,7 @@ function showExport(){
   <p class="hint" id="cpm">複製後，在 Google 文件按 Ctrl/⌘ + V 即可貼成 4 欄表格。</p>
   <div id="tb" style="overflow:auto;max-height:60vh;background:#fff;padding:6px;border-radius:8px">${tbl()}</div>`}
 function cpT(){const el=$("tb"),r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);let ok=false;try{ok=document.execCommand("copy")}catch(e){}
-  sel.removeAllRanges();$("cpm").textContent=ok?"已複製 ✓　請到 Google 文件按 Ctrl/⌘ + V 貼上":"無法自動複製，請手動框選下方表格後複製"}
+  sel.removeAllRanges();$("cpm").textContent=ok?"已複製 ✓ 請到 Google 文件按 Ctrl/⌘ + V 貼上":"無法自動複製，請手動框選下方表格後複製"}
 function dl(){const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>學期末學生評語</title></head><body><h2>學期末學生評語</h2>'+tbl()+'</body></html>';
   try{const u=URL.createObjectURL(new Blob(["\ufeff"+html],{type:"application/msword"})),a=document.createElement("a");a.href=u;a.download="學期末學生評語.doc";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$("cpm").textContent="已下載。上傳到 Google 雲端硬碟後，用「Google 文件」開啟即可。"}catch(e){$("cpm").textContent="下載失敗，請改用「複製表格」"}}
 function cp(){const t=st.map(s=>s.no+"\t"+s.name+"\t"+(s.c||"").replace(/\s+/g," ")+"\t"+(s.a||"").replace(/\s+/g," ")).join("\n"),x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();
