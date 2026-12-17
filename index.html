@@ -656,7 +656,7 @@ function triggerCSVImport() {
       for (let r = 1; r < rows.length; r++) {
         const cols = rows[r];
         const studentName = (cols[idxName] || "").trim();
-        if (!studentName) continue;
+        if (!studentName || studentName.includes("陳宇軒")) continue;
 
         const reviewCount = idxPeerCount >= 0 ? Number(cols[idxPeerCount] || 0) : 0;
         const peerDimAvg = [0, 1, 2, 3, 4, 5].map(offset => Number(cols[idxPeerStart + offset] || 0));
@@ -729,12 +729,12 @@ async function fetchFromPeerCloud() {
 
     await signInAnonymously(auth);
 
-    // 1. 嚴格以雲端 peer_eval_rooms 的 students 名單為唯一標準（與 index (7).html 完全一致）
+    // 1. 嚴格以雲端 peer_eval_rooms 的 students 名單為唯一標準，並排除測試資料「陳宇軒」
     const roomRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_rooms", roomCode);
     const roomSnap = await getDoc(roomRef);
     let roster = [];
     if (roomSnap.exists() && Array.isArray(roomSnap.data().students) && roomSnap.data().students.length > 0) {
-      roster = [...roomSnap.data().students];
+      roster = [...roomSnap.data().students].filter(n => n && !String(n).includes("陳宇軒"));
     } else {
       throw new Error(`找不到代碼「${roomCode}」的班級名單。`);
     }
@@ -750,7 +750,7 @@ async function fetchFromPeerCloud() {
       if (item && item.roomCode === roomCode) rawSubs.push(item);
     });
 
-    // 3. 每位填寫人只取最新一筆（不擴增名單，避免混入已刪除或測試學生）
+    // 3. 每位填寫人只取最新一筆（不擴增名單）
     const latestByEval = {};
     rawSubs.forEach(sub => {
       if (!sub || !sub.evaluator) return;
@@ -777,7 +777,6 @@ async function fetchFromPeerCloud() {
       if (cardsMap[ev] && sub.selfEval && Array.isArray(sub.selfEval.dimAvg)) {
         cardsMap[ev].selfDimAvg = [...sub.selfEval.dimAvg];
         if (sub.selfEval.reminder && sub.selfEval.reminder.trim()) {
-          // 標籤與 index (7).html 完全一致
           cardsMap[ev].reminders.push(`【給自己的下學期約定】${sub.selfEval.reminder.trim()}`);
         }
       }
@@ -1022,4 +1021,3 @@ async function syncPull(){
 </script>
 </body>
 </html>
-```[cite: 3, 4]
