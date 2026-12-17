@@ -729,28 +729,31 @@ async function fetchFromPeerCloud() {
 
     await signInAnonymously(auth);
 
+    // 1. 嚴格以雲端 peer_eval_rooms 的 students 名單為唯一標準（與 index (7).html 完全一致）
     const roomRef = doc(db, "artifacts", appId, "public", "data", "peer_eval_rooms", roomCode);
     const roomSnap = await getDoc(roomRef);
     let roster = [];
-    if (roomSnap.exists() && Array.isArray(roomSnap.data().students)) {
+    if (roomSnap.exists() && Array.isArray(roomSnap.data().students) && roomSnap.data().students.length > 0) {
       roster = [...roomSnap.data().students];
+    } else {
+      throw new Error(`找不到代碼「${roomCode}」的班級名單。`);
     }
 
+    // 2. 抓取該連線室所有互評紀錄
     const subsCol = collection(db, "artifacts", appId, "public", "data", "peer_eval_submissions");
     const q = query(subsCol, where("roomCode", "==", roomCode));
     const subsSnap = await getDocs(q);
 
     const rawSubs = [];
-    subsSnap.forEach(d => rawSubs.push(d.data()));
+    subsSnap.forEach(d => {
+      const item = d.data();
+      if (item && item.roomCode === roomCode) rawSubs.push(item);
+    });
 
-    if (!roster.length && !rawSubs.length) {
-      throw new Error(`找不到代碼「${roomCode}」的班級名單或互評紀錄。`);
-    }
-
+    // 3. 每位填寫人只取最新一筆（不擴增名單，避免混入已刪除或測試學生）
     const latestByEval = {};
     rawSubs.forEach(sub => {
       if (!sub || !sub.evaluator) return;
-      if (!roster.includes(sub.evaluator)) roster.push(sub.evaluator);
       if (!latestByEval[sub.evaluator] || (sub.clientTimestamp || 0) > (latestByEval[sub.evaluator].clientTimestamp || 0)) {
         latestByEval[sub.evaluator] = sub;
       }
@@ -771,10 +774,11 @@ async function fetchFromPeerCloud() {
 
     Object.values(latestByEval).forEach(sub => {
       const ev = sub.evaluator;
-      if (cardsMap[ev] && sub.selfEval) {
-        if (Array.isArray(sub.selfEval.dimAvg)) cardsMap[ev].selfDimAvg = [...sub.selfEval.dimAvg];
+      if (cardsMap[ev] && sub.selfEval && Array.isArray(sub.selfEval.dimAvg)) {
+        cardsMap[ev].selfDimAvg = [...sub.selfEval.dimAvg];
         if (sub.selfEval.reminder && sub.selfEval.reminder.trim()) {
-          cardsMap[ev].reminders.push(`【自我約定】${sub.selfEval.reminder.trim()}`);
+          // 標籤與 index (7).html 完全一致
+          cardsMap[ev].reminders.push(`【給自己的下學期約定】${sub.selfEval.reminder.trim()}`);
         }
       }
       if (Array.isArray(sub.partners)) {
@@ -787,10 +791,11 @@ async function fetchFromPeerCloud() {
           }
           if (p.highlight && p.highlight.trim()) {
             const label = String.fromCharCode(65 + cardsMap[t].highlights.length);
-            cardsMap[t].highlights.push(`【夥伴${label}】${p.highlight.trim()}`);
+            cardsMap[t].highlights.push(`【夥伴 ${label} 說】${p.highlight.trim()}`);
           }
           if (p.reminder && p.reminder.trim()) {
-            cardsMap[t].reminders.push(`【夥伴祝福】${p.reminder.trim()}`);
+            const label = String.fromCharCode(65 + cardsMap[t].reminders.length);
+            cardsMap[t].reminders.push(`【夥伴 ${label} 祝福】${p.reminder.trim()}`);
           }
         });
       }
@@ -939,7 +944,7 @@ function render(keep){
   const ed=$("ed");
   if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
-  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${s.no} 號　${s.name}</b>
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${s.no} 號 ${s.name}</b>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}
   ${grp("✨ 優點與表現",SC,"s","s")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
@@ -967,7 +972,7 @@ function showExport(){
   <p class="hint" id="cpm">複製後，在 Google 文件按 Ctrl/⌘ + V 即可貼成 4 欄表格。</p>
   <div id="tb" style="overflow:auto;max-height:60vh;background:#fff;padding:6px;border-radius:8px">${tbl()}</div>`}
 function cpT(){const el=$("tb"),r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);let ok=false;try{ok=document.execCommand("copy")}catch(e){}
-  sel.removeAllRanges();$("cpm").textContent=ok?"已複製 ✓　請到 Google 文件按 Ctrl/⌘ + V 貼上":"無法自動複製，請手動框選下方表格後複製"}
+  sel.removeAllRanges();$("cpm").textContent=ok?"已複製 ✓ 請到 Google 文件按 Ctrl/⌘ + V 貼上":"無法自動複製，請手動框選下方表格後複製"}
 function dl(){const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>學期末學生評語</title></head><body><h2>學期末學生評語</h2>'+tbl()+'</body></html>';
   try{const u=URL.createObjectURL(new Blob(["\ufeff"+html],{type:"application/msword"})),a=document.createElement("a");a.href=u;a.download="學期末學生評語.doc";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$("cpm").textContent="已下載。上傳到 Google 雲端硬碟後，用「Google 文件」開啟即可。"}catch(e){$("cpm").textContent="下載失敗，請改用「複製表格」"}}
 function cp(){const t=st.map(s=>s.no+"\t"+s.name+"\t"+(s.c||"").replace(/\s+/g," ")+"\t"+(s.a||"").replace(/\s+/g," ")).join("\n"),x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();
@@ -1017,3 +1022,4 @@ async function syncPull(){
 </script>
 </body>
 </html>
+```[cite: 3, 4]
