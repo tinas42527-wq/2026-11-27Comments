@@ -9,7 +9,9 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748;--bl:#7fb3f5;--bls:#1e2d3d}}
 :root[data-theme="dark"]{--bg:#151a17;--card:#1e2521;--tx:#e8eee9;--mu:#93a398;--bd:#2f3a33;--ac:#5cc596;--acs:#223a2f;--wn:#e8a45b;--wns:#3a2c1c;--pk:#a99dff;--pks:#2a2748;--bl:#7fb3f5;--bls:#1e2d3d}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+body{margin:0;background:linear-gradient(135deg,#fdfbe8,#e8f7ee 35%,#e3f0fd 70%,#efe9fb);background-attachment:fixed;color:var(--tx);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) body{background:linear-gradient(135deg,#1a2018,#16241e 40%,#16202e 75%,#201a30)}}
+.savePill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2;white-space:nowrap}.savePill.bad{background:#fde8e8;color:#a11;border-color:#f3b8b8}
 header{padding:16px 20px 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 h1{font-size:20px;margin:0}
 .bar{height:8px;background:var(--bd);border-radius:9px;overflow:hidden;min-width:160px;flex:1;max-width:320px}
@@ -17,15 +19,16 @@ h1{font-size:20px;margin:0}
 .prog{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:13px}
 main{display:grid;grid-template-columns:280px 1fr;gap:14px;padding:8px 20px 28px;max-width:1160px;margin:auto}
 @media(max-width:760px){main{grid-template-columns:1fr;padding:8px 12px 24px}}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
-button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:9px;padding:6px 12px}
-button.p{background:var(--ac);border-color:var(--ac);color:#fff}
-button.b{background:var(--bl);border-color:var(--bl);color:#fff}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(250,252,248,.94));border:1px solid var(--bd);border-radius:18px;padding:14px;box-shadow:0 6px 20px rgba(60,90,120,.08)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .card{background:linear-gradient(180deg,#212a24,#1c241f)}}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:99px;padding:6px 14px;min-height:34px}
+button.p{background:linear-gradient(135deg,#2f7d5b,#2b7a8c);border-color:transparent;color:#fff;font-weight:700}
+button.b{background:linear-gradient(135deg,#2c6fb8,#5a5fc0);border-color:transparent;color:#fff;font-weight:700}
 button:hover{filter:brightness(.96)}
 #list{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:10px}
 @media(max-width:760px){#list{max-height:220px}}
 .st{display:flex;gap:8px;align-items:center;text-align:left;width:100%;border-radius:9px;padding:7px 10px}
-.st.on{background:var(--acs);border-color:var(--ac)}
+.st.on{background:linear-gradient(135deg,#dff3e7,#dcecfb);border-color:var(--ac);font-weight:700}.st.on .dot::before{content:"✓ "}
 .st .no{color:var(--mu);width:24px;font-size:12px}
 .st .badge{font-size:10px;padding:1px 6px;border-radius:6px;background:var(--bls);color:var(--bl);font-weight:600}
 .st .dot{margin-left:auto;font-size:12px;color:var(--mu)}
@@ -33,9 +36,9 @@ button:hover{filter:brightness(.96)}
 h3{font-size:14px;margin:14px 0 6px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{border-radius:99px;padding:3px 12px;font-size:13px}
-.tag.on.s{background:var(--ac);color:#fff;border-color:var(--ac)}
-.tag.on.w{background:var(--wn);color:#fff;border-color:var(--wn)}
-.tag.on.k{background:var(--pk);color:#fff;border-color:var(--pk)}
+.tag.on.s{background:linear-gradient(135deg,#2f7d5b,#35a06f);color:#fff;border-color:transparent;font-weight:700}.tag.on::before{content:"✓ "}
+.tag.on.w{background:linear-gradient(135deg,#b4691f,#d18a2d);color:#fff;border-color:transparent;font-weight:700}
+.tag.on.k{background:linear-gradient(135deg,#5a5fc0,#7a6fd0);color:#fff;border-color:transparent;font-weight:700}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 textarea{width:100%;min-height:110px;border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--tx);resize:vertical}
 select,input[type=text]{font:inherit;border:1px solid var(--bd);border-radius:8px;padding:5px 8px;background:var(--bg);color:var(--tx)}
@@ -72,7 +75,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
 <body>
 <header>
   <h1>📝 學期末學生評語小幫手（互評整合版）</h1>
-  <div class="prog"><span id="pt">0 / 0 完成</span><div class="bar"><i id="pb"></i></div></div>
+  <div class="prog"><span class="savePill" id="savePill">✓ 已儲存</span><span id="pt">0 / 0 完成</span><div class="bar"><i id="pb"></i></div></div>
 </header>
 <main>
   <aside class="card">
@@ -116,11 +119,11 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
           💡 <strong>換電腦交接提醒：</strong>離開前請按「下載備份」（存成 <code>.json</code> 檔）傳至 Line 或雲端硬碟；在另一台電腦開啟本新版網頁後按「匯入備份」，即可完整還原名單、互評卡與評語進度（將覆蓋該電腦舊紀錄）。
         </p>
         <details style="margin-top:6px">
-          <summary style="font-size:12px;color:var(--mu)">進階：設定 Firebase 即時資料庫同步</summary>
+          <summary style="font-size:12px;color:var(--mu)">進階：設定 Firebase 即時資料庫同步</summary><p class="hint">⚠ 同步資料含學生姓名與評語，未加密；識別碼請用難猜的一串字，知道識別碼的人可能讀到資料。</p>
           <label style="font-size:12px;display:block;margin-top:4px">Firebase Realtime Database URL</label>
           <input type="text" id="firebaseURL" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="width:100%">
           <label style="font-size:12px">同步識別碼（自訂）</label>
-          <input type="text" id="syncKey" placeholder="例如：class2026" style="width:100%">
+          <input type="text" id="syncKey" placeholder="請用難猜的識別碼，勿用班級名" style="width:100%">
           <div class="row"><button onclick="saveSyncSettings()">儲存設定</button><button onclick="syncPull()">下載雲端</button><button onclick="syncPush()">上傳雲端</button></div>
         </details>
       </details>
@@ -493,8 +496,10 @@ const KC=mk(K,{"學習方法":"設定目標 訂定計畫 做好預習 訂正檢�
 
 const DL=new Set([...SC.filter(c=>["品德態度","人際合作","服務領導","才藝與生活"].includes(c[0])),...WC.filter(c=>["課堂表現","出席與生活","情緒與心態","人際互動"].includes(c[0]))].flatMap(c=>c[1]));
 let st=[],cur=null,tone="lively",cl="given";
-try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d){st=d.st||[];cur=d.cur;tone=d.tone||"lively";cl=d.cl||"given"}}catch(e){}
-function save(){try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}))}catch(e){}}
+function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:Array.isArray(x.s)?x.s:[],w:Array.isArray(x.w)?x.w:[],k:Array.isArray(x.k)?x.k:[],c:String(x.c||""),a:String(x.a||""),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
+function normState(d){st=normStudents(d&&d.st);cur=(Number.isInteger(d&&d.cur)&&d.cur>=0&&d.cur<st.length)?d.cur:(st.length?0:null);tone=(d&&d.tone)||"lively";cl=(d&&d.cl)||"given"}
+try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d)normState(d)}catch(e){}
+function save(){const pill=document.getElementById("savePill");try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}));if(pill){pill.textContent="✓ 已儲存 "+new Date().toLocaleTimeString("zh-TW",{hour12:false});pill.classList.remove("bad")}return true}catch(e){if(pill){pill.textContent="⚠ 儲存失敗，請下載備份";pill.classList.add("bad")}return false}}
 const $=id=>document.getElementById(id);
 const pick=a=>a[1+Math.floor(Math.random()*(a.length-1))];
 
@@ -844,8 +849,10 @@ function batchGenerateAll() {
   let count = 0;
   st.forEach((student, idx) => {
     if (!student.c || !student.c.trim()) {
+      const keepA = student.a;
       cur = idx;
       gen(true);
+      if (keepA && keepA.trim()) student.a = keepA;
       count++;
     }
   });
@@ -859,7 +866,7 @@ function importList(){
   const ls=$("paste").value.split(/\n/).map(x=>x.trim()).filter(Boolean);let n=0;
   ls.forEach((l,i)=>{const p=l.split(/[\s,，\t]+/).filter(Boolean);let no,name;
     if(/^\d+$/.test(p[0])&&p[1]){no=String(Number(p[0]));name=p.slice(1).join("")}else{no=String(st.length+1);name=p.join("")}
-    if(name){st.push({no,name,s:[],w:[],k:[],c:"",a:""});n++}});
+    if(name&&!st.some(x=>x.no===no&&x.name===name)){st.push({no,name,s:[],w:[],k:[],c:"",a:""});n++}});
   if(n){cur=cur??0;$("paste").value="";$("imp").open=false}
   save();render()}
 function demo(){$("paste").value="1 王小明\n2 李小華\n3 陳美玲\n4 林志偉\n5 張雅婷";importList()}
@@ -871,6 +878,7 @@ function clearAll(){
 
 function gen(silent){
   const s=st[cur];if(!s)return;
+  if(!silent&&s.c&&s.c.trim()&&!confirm("重新產生會覆蓋目前評語與建議，確定？"))return;
   const rnd=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),f=(L,k)=>L.find(x=>x[0]==k),len=t=>[...t].length;
   const T=TN[tone]||TN.warm,SRC=T.lv?[S,W,K].map((L,i)=>L.map(x=>{const y=LVT[i][x[0]];return y?[x[0],...y]:x})):[S,W,K],warm=tone!="formal",nm=warm?(cl=="full"?s.name:cl=="tong"?s.name+"同學":(s.name.length>2?s.name.slice(1):s.name)):s.name+"同學";
   const build=(a,b,op)=>{const e=T.e;let t=a.length?nm+op+a.join("，")+e:nm+"本學期表現穩定"+e;if(b.length)t+=T.tr+b.join(T.bj)+"。";return t};
@@ -910,10 +918,9 @@ function renderPeerReferenceHTML(s) {
   }).join("");
 
   const hlList = (pd.highlights || []).map(txt => `<li>${esc(txt)}</li>`).join("") || "<li>尚無同儕閃光點留言</li>";
-  const remList = (pd.reminders || []).map((txt) => {
-    const safeJs = txt.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, " ");
-    return `<li>${esc(txt)}<br><button type="button" class="miniBtn" onclick="adoptSuggestionFromPeer('${safeJs}')">↳ 濃縮帶入導師建議</button></li>`;
-  }).join("") || "<li>尚無溫柔提醒或自我約定留言</li>";
+  const remList = (pd.reminders || []).map((txt, ri) =>
+    `<li>${esc(txt)}<br><button type="button" class="miniBtn" onclick="adoptSuggestionFromPeer(st[cur].peerData.reminders[${ri}])">↳ 濃縮帶入導師建議</button></li>`
+  ).join("") || "<li>尚無溫柔提醒或自我約定留言</li>";
 
   return `
     <div class="peerBox">
@@ -939,11 +946,11 @@ function renderPeerReferenceHTML(s) {
 function render(keep){
   const done=st.filter(s=>s.c.trim()).length;
   $("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
-  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${s.no}</span>${s.name}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${s.c.trim()?"✓":"○"}</span></button>`).join("");
+  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${esc(s.no)}</span>${esc(s.name)}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${s.c.trim()?"✓":"○"}</span></button>`).join("");
   const ed=$("ed");
   if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
-  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${s.no} 號 ${s.name}</b>
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}
   ${grp("✨ 優點與表現",SC,"s","s")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
@@ -951,10 +958,10 @@ function render(keep){
   <label>稱呼 <select onchange="cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
   <button class="p" onclick="gen()">✨ 產生評語（可重按換說法）</button></div>
   <h3>評語內容（日常生活表現，最多 50 字）</h3>
-  <textarea id="cm" oninput="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${s.c}</textarea>
-  <div class="row"><span class="hint">${note}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} 字</span></div>
+  <textarea id="cm" oninput="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${esc(s.c)}</textarea>
+  <div class="row"><span class="hint">${esc(note)}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} 字</span></div>
   <h3>導師具體建議（最多 30 字）</h3>
-  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="勾選「導師建議方向」後按「產生評語」，或從上方互評卡帶入。">${s.a||""}</textarea>
+  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="勾選「導師建議方向」後按「產生評語」，或從上方互評卡帶入。">${esc(s.a||"")}</textarea>
   <div class="row"><span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} 字</span></div>`}
 
 function updA(t){const s=st[cur];s.a=t.value;const n=[...s.a].length;$("cna").textContent=n+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");save()}
@@ -975,7 +982,7 @@ function cpT(){const el=$("tb"),r=document.createRange();r.selectNodeContents(el
 function dl(){const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>學期末學生評語</title></head><body><h2>學期末學生評語</h2>'+tbl()+'</body></html>';
   try{const u=URL.createObjectURL(new Blob(["\ufeff"+html],{type:"application/msword"})),a=document.createElement("a");a.href=u;a.download="學期末學生評語.doc";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$("cpm").textContent="已下載。上傳到 Google 雲端硬碟後，用「Google 文件」開啟即可。"}catch(e){$("cpm").textContent="下載失敗，請改用「複製表格」"}}
 function cp(){const t=st.map(s=>s.no+"\t"+s.name+"\t"+(s.c||"").replace(/\s+/g," ")+"\t"+(s.a||"").replace(/\s+/g," ")).join("\n"),x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();
-  if(!ok&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>$("cpm").textContent="已複製 ✓（可貼到試算表）");else $("cpm").textContent=ok?"已複製 ✓（可貼到試算表）":"請手動複製"}
+  if(!ok&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>$("cpm").textContent="已複製 ✓（可貼到試算表）").catch(()=>$("cpm").textContent="請手動複製");else $("cpm").textContent=ok?"已複製 ✓（可貼到試算表）":"請手動複製"}
 render();
 const SYNC_SETTINGS_KEY="cm1_sync_settings";
 function backupJSON(){
@@ -990,7 +997,7 @@ function restoreJSON(){
  f.onchange=async()=>{const file=f.files?.[0];if(!file)return;
  try{const data=JSON.parse(await file.text());if(!Array.isArray(data.st))throw new Error("格式不正確");
  if(!confirm("匯入將取代目前名單與評語，建議先下載備份。確定匯入？"))return;
- st=data.st;cur=data.cur??(st.length?0:null);tone=data.tone||"lively";cl=data.cl||"given";note="";save();render();alert("備份匯入成功。");
+ normState(data);note="";save();render();alert("備份匯入成功，共 "+st.length+" 位。");
  }catch(e){alert("匯入失敗：檔案格式不正確。")}};
  f.click();
 }
@@ -1014,7 +1021,7 @@ async function syncPull(){
  if(!confirm("下載雲端資料會取代此裝置目前資料，建議先下載備份。確定下載？"))return;
  try{const r=await fetch(cfg.url+"/"+encodeURIComponent(cfg.key)+".json");
  if(!r.ok)throw new Error();const d=await r.json();if(!d||!Array.isArray(d.st))throw new Error();
- st=d.st;cur=d.cur??(st.length?0:null);tone=d.tone||"lively";cl=d.cl||"given";note="";save();render();alert("雲端資料下載完成。");
+ normState(d);note="";save();render();alert("雲端資料下載完成，共 "+st.length+" 位。");
  }catch(e){alert("下載失敗：資料不存在、網址錯誤或資料庫權限不允許。")}
 }
 (function loadSyncSettingsUI(){const cfg=getSyncSettings();if(cfg){const u=$("firebaseURL"),k=$("syncKey");if(u)u.value=cfg.url;if(k)k.value=cfg.key}})();
