@@ -107,6 +107,16 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
       </div>
     </details>
 
+        <details id="gradeImp" class="subPanel">
+      <summary>📈 匯入成績 Excel（評語引用趨勢）</summary>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績只存這台裝置，不上雲、不進備份；評語只寫趨勢，不寫分數排名。</p>
+      <div class="row" style="margin-top:4px">
+        <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
+      </div>
+      <p class="hint" id="gradeMsg" style="margin:4px 0 0"></p>
+      <div class="row" style="margin-top:4px"><button onclick="clearGrades()">清除本機成績趨勢</button></div>
+    </details>
+
     <div id="list"></div>
     <div class="row"><button onclick="batchGenerateAll()" class="p" style="width:100%">⚡ 一鍵批次產生全班初稿</button></div>
     <div class="row"><button onclick="showExport()">匯出全部</button><button id="clr" onclick="clearAll()">清空</button></div>
@@ -992,6 +1002,205 @@ const NAT={
 };
 
 
+
+/* ===== 成績趨勢（只存本機，絕不進備份匯出與 Firebase 同步）=====
+   localStorage key 獨立存放；backupJSON/syncPush 只送 {st,cur,tone,cl}，
+   normStudents 也會剝除未知欄位，成績趨勢不會被帶出去。 */
+const GRADE_KEY="cm1_grades_local_only";
+const GRADE_SUBJECTS=["國文","英文","數A","數B","物理","化學","生物","地科","歷史","地理","公民"];
+let gradeData=null;
+try{gradeData=JSON.parse(localStorage.getItem(GRADE_KEY)||"null")}catch(e){gradeData=null}
+function saveGrades(){try{if(gradeData)localStorage.setItem(GRADE_KEY,JSON.stringify(gradeData));else localStorage.removeItem(GRADE_KEY);return true}catch(e){return false}}
+function gradeFor(s){if(!gradeData||!gradeData.bySeat)return null;return gradeData.bySeat[String(Number(s.no))]||null}
+function gradeTagsOn(s){const g=gradeFor(s);if(!g)return[];const off=new Set(g.off||[]);return (g.tags||[]).filter(t=>!off.has(t.id))}
+function togGrade(id){const s=st[cur],g=gradeFor(s);if(!g)return;g.off=g.off||[];const i=g.off.indexOf(id);i<0?g.off.push(id):g.off.splice(i,1);saveGrades();render(true)}
+function clearGrades(){if(!confirm("清除本機成績趨勢？評語與名單不受影響。"))return;gradeData=null;saveGrades();const m=$("gradeMsg");if(m)m.textContent="已清除本機成績趨勢。";render(true)}
+function gradeMsgUI(){const m=$("gradeMsg");if(!m)return;if(gradeData&&gradeData.bySeat){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），只存本機、不上雲。"}}
+
+/* --- 最小 XLSX 解析（ZIP + XML，瀏覽器本機，不上傳）--- */
+async function unzipEntries(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  let eocd=-1;for(let i=buf.byteLength-22;i>=0;i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+  if(eocd<0)throw new Error("不是有效的 Excel 檔");
+  const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);const out={};
+  const dec=new TextDecoder();
+  for(let n=0;n<count;n++){
+    if(dv.getUint32(off,true)!==0x02014b50)break;
+    const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true);
+    const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+    const lho=dv.getUint32(off+42,true);
+    const name=dec.decode(u8.subarray(off+46,off+46+nlen));
+    const lnlen=dv.getUint16(lho+26,true),lelen=dv.getUint16(lho+28,true);
+    const start=lho+30+lnlen+lelen;
+    const comp=u8.subarray(start,start+csize);
+    if(method===0)out[name]=comp.slice();
+    else if(method===8){
+      const ds=new DecompressionStream("deflate-raw");
+      out[name]=new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer());
+    }
+    off+=46+nlen+elen+clen;
+  }
+  return out;
+}
+function xmlDoc(bytes){return new DOMParser().parseFromString(new TextDecoder().decode(bytes),"text/xml")}
+function colIndex(ref){const m=/^([A-Z]+)(\d+)$/.exec(ref);if(!m)return[-1,-1];let c=0;for(const ch of m[1])c=c*26+ch.charCodeAt(0)-64;return[c-1,Number(m[2])-1]}
+async function parseGradesXlsx(file){
+  const entries=await unzipEntries(await file.arrayBuffer());
+  if(!entries["xl/workbook.xml"])throw new Error("找不到工作表，請確認是 .xlsx 成績檔");
+  const shared=[];
+  if(entries["xl/sharedStrings.xml"]){
+    xmlDoc(entries["xl/sharedStrings.xml"]).querySelectorAll("si").forEach(si=>{
+      shared.push([...si.querySelectorAll("t")].map(t=>t.textContent).join(""));
+    });
+  }
+  const rels={};
+  if(entries["xl/_rels/workbook.xml.rels"])xmlDoc(entries["xl/_rels/workbook.xml.rels"]).querySelectorAll("Relationship").forEach(r=>{rels[r.getAttribute("Id")]=r.getAttribute("Target")});
+  const wb=xmlDoc(entries["xl/workbook.xml"]);
+  const sheets=[];
+  for(const sh of wb.querySelectorAll("sheet")){
+    const rid=sh.getAttribute("r:id")||sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+    let target=rels[rid]||"";target=target.replace(/^\//,"");if(!target.startsWith("xl/"))target="xl/"+target;
+    const bytes=entries[target];if(!bytes)continue;
+    const rows={};
+    xmlDoc(bytes).querySelectorAll("c").forEach(c=>{
+      const[ci,ri]=colIndex(c.getAttribute("r")||"");if(ci<0)return;
+      const t=c.getAttribute("t"),v=c.querySelector("v"),is=c.querySelector("is t");
+      let val="";
+      if(t==="s"&&v)val=shared[Number(v.textContent)]||"";
+      else if(is)val=is.textContent;
+      else if(v)val=v.textContent;
+      (rows[ri]=rows[ri]||{})[ci]=val;
+    });
+    sheets.push({name:sh.getAttribute("name")||"",rows:Object.keys(rows).sort((a,b)=>a-b).map(k=>rows[k])});
+  }
+  /* 每張表找表頭（座號＋科目），抽出座號/姓名/各科分數 */
+  const exams=[];
+  for(const sh of sheets){
+    let hi=-1,seatCol=-1,nameCol=-1,subCols={};
+    sh.rows.forEach((row,ri)=>{
+      if(hi>=0)return;
+      const vals=Object.entries(row);
+      const seat=vals.find(([,v])=>String(v).trim()==="座號");
+      const subs=vals.filter(([,v])=>GRADE_SUBJECTS.includes(String(v).trim()));
+      if(seat&&subs.length>=2){hi=ri;seatCol=Number(seat[0]);subs.forEach(([ci,v])=>subCols[String(v).trim()]=Number(ci));
+        const nm=vals.find(([,v])=>String(v).trim()==="姓名");nameCol=nm?Number(nm[0]):-1;}
+    });
+    if(hi<0)continue;
+    const students={};
+    sh.rows.slice(hi+1).forEach(row=>{
+      const seat=Number(row[seatCol]);if(!seat||seat>200)return;
+      const scores={};let any=false;
+      for(const[sub,ci]of Object.entries(subCols)){const v=parseFloat(row[ci]);if(Number.isFinite(v)){scores[sub]=v;any=true}}
+      if(any)students[seat]={name:nameCol>=0?String(row[nameCol]||"").trim():"",scores};
+    });
+    const realSubs=Object.keys(subCols).filter(s=>Object.values(students).some(x=>x.scores[s]!=null));
+    if(Object.keys(students).length&&realSubs.length)exams.push({name:sh.name,students,subjects:realSubs});
+  }
+  if(!exams.length)throw new Error("找不到成績表（需要「座號」與科目欄位）");
+  return exams;
+}
+function buildGradeTrends(exams){
+  const first=exams[0],last=exams[exams.length-1];
+  const common=first.subjects.filter(s=>last.subjects.includes(s));
+  const subjects=common.length?common:last.subjects;
+  const bySeat={};
+  for(const[seat,ls]of Object.entries(last.students)){
+    const fs=first.students[seat];
+    const deltas={};let sum=0,cnt=0;
+    subjects.forEach(sub=>{
+      if(ls.scores[sub]!=null&&fs&&fs.scores[sub]!=null){deltas[sub]=Math.round((ls.scores[sub]-fs.scores[sub])*10)/10;sum+=deltas[sub];cnt++}
+    });
+    const avgDelta=cnt?sum/cnt:0;
+    const up=subjects.filter(s=>deltas[s]>=8).sort((a,b)=>deltas[b]-deltas[a]);
+    const down=subjects.filter(s=>deltas[s]<=-8).sort((a,b)=>deltas[a]-deltas[b]);
+    const strong=subjects.filter(s=>ls.scores[s]>=80).sort((a,b)=>ls.scores[b]-ls.scores[a]);
+    const weak=subjects.filter(s=>ls.scores[s]<50&&!down.includes(s)).sort((a,b)=>ls.scores[a]-ls.scores[b]);
+    const tags=[];
+    if(exams.length>1&&(avgDelta>=3||up.length>=2))tags.push({id:"up-all",kind:"up",label:"進步明顯"});
+    up.slice(0,2).forEach(s=>tags.push({id:"up-"+s,kind:"up",subj:s,label:s+"進步"}));
+    strong.slice(0,1).forEach(s=>{if(!up.includes(s))tags.push({id:"strong-"+s,kind:"strong",subj:s,label:s+"突出"})});
+    down.slice(0,1).forEach(s=>tags.push({id:"weak-"+s,kind:"weak",subj:s,label:s+"待加強"}));
+    if(!down.length)weak.slice(0,1).forEach(s=>tags.push({id:"weak-"+s,kind:"weak",subj:s,label:s+"待加強"}));
+    if(exams.length>1&&Math.abs(avgDelta)<3&&!up.length&&!down.length)tags.push({id:"stable",kind:"stable",label:"表現穩定"});
+    if(!tags.length)tags.push({id:"stable",kind:"stable",label:"表現穩定"});
+    bySeat[seat]={name:ls.name,up:up.slice(0,2),down:down.slice(0,1),strong:strong.slice(0,1),weak:weak.slice(0,1),avgDelta:Math.round(avgDelta*10)/10,tags,off:[]};
+  }
+  return{subjects,bySeat,exams:exams.map(e=>e.name),importedAt:new Date().toISOString()};
+}
+async function importGrades(){
+  const f=document.createElement("input");f.type="file";f.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  f.onchange=async()=>{
+    const file=f.files&&f.files[0];if(!file)return;
+    const m=$("gradeMsg");if(m)m.textContent="解析中…（只在本機，不上傳）";
+    try{
+      const exams=await parseGradesXlsx(file);
+      gradeData=buildGradeTrends(exams);
+      if(!saveGrades())throw new Error("本機儲存空間不足");
+      /* 名單為空時用成績檔座號姓名建立名單；已有名單依座號對應 */
+      let created=0;
+      if(!st.length){
+        Object.entries(gradeData.bySeat).sort((a,b)=>a[0]-b[0]).forEach(([seat,g])=>{
+          if(g.name){st.push({no:String(seat),name:g.name,s:[],w:[],k:[],c:"",a:""});created++}
+        });
+        if(created){cur=0;save()}
+      }
+      const matched=st.filter(s=>gradeFor(s)).length;
+      if(m)m.textContent="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。只存本機、不上雲。";
+      render(true);
+    }catch(e){if(m)m.textContent="匯入失敗："+(e.message||"檔案格式不正確");alert("成績匯入失敗："+(e.message||"檔案格式不正確"))}
+  };
+  f.click();
+}
+/* 溫柔鼓勵的趨勢句：先肯定、待加強寫成期待，不寫分數排名 */
+function gradeSentences(s,nm,rnd){
+  const tags=gradeTagsOn(s);if(!tags.length)return[];
+  const g=gradeFor(s);
+  const has=id=>tags.some(t=>t.id===id);
+  const upSubs=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj);
+  const weakSub=(tags.find(t=>t.kind==="weak")||{}).subj;
+  const strongSub=(tags.find(t=>t.kind==="strong")||{}).subj;
+  const out=[];
+  const upTxt=upSubs.length?upSubs.join("、"):null;
+  if(upTxt&&weakSub){
+    out.push(nm+"，"+upTxt+"這次進步很多，看得出你有下功夫；"+weakSub+"慢慢來，先把錯題弄懂，老師相信你會越來越穩。");
+    out.push(nm+"這學期"+upTxt+"都有往前走，真的很棒；"+weakSub+"不用急，一步一步來就好。");
+    out.push("老師有看到你的努力，"+upTxt+"進步很明顯；"+weakSub+"我們慢慢補起來，你做得到的。");
+    out.push(nm+"，"+upTxt+"這學期進步得很有感，辛苦有回報；"+weakSub+"別擔心，慢慢來，老師陪你一起補。");
+    out.push(nm+"這學期"+upTxt+"都更穩了，很替你高興；"+weakSub+"先弄懂錯題就好，一步一步來。");
+    out.push("看得出"+nm+"有認真，"+upTxt+"進步不少；"+weakSub+"不用給自己太大壓力，慢慢跟上就好。");
+  }else if(upTxt){
+    out.push(nm+"，"+upTxt+"這次進步很多，看得出你有下功夫，老師很替你開心。");
+    out.push(nm+"這學期"+upTxt+"都有往前走，繼續保持這份踏實就很好。");
+    out.push("老師有看到你的努力，"+upTxt+"進步很明顯，真的很棒。");
+    out.push(nm+"，"+upTxt+"這學期進步得很有感，辛苦有回報，繼續保持。");
+    out.push(nm+"這學期"+upTxt+"都更穩了，很替你高興，要對自己有信心。");
+  }else if(has("up-all")){
+    out.push(nm+"這學期整體進步不少，看得出你有認真，繼續保持就好。");
+    out.push(nm+"，這次比之前更穩了，老師很替你開心。");
+  }
+  if(strongSub&&!upTxt){
+    out.push(nm+"的"+strongSub+"表現很亮眼，繼續保持，老師很看好你。");
+    out.push(nm+"，"+strongSub+"一直是你的強項，很棒，繼續加油。");
+  }
+  if(weakSub&&!upTxt&&!has("up-all")){
+    out.push(nm+"這學期有認真在學，"+weakSub+"慢慢來，先把錯題弄懂，老師相信你會越來越穩。");
+    out.push(nm+"，"+weakSub+"這次比較吃力沒關係，我們一步一步來，你做得到的。");
+  }
+  if(has("stable")&&!out.length){
+    out.push(nm+"這學期表現大致穩定，繼續保持這份踏實，老師很放心。");
+    out.push(nm+"，成績穩穩的，慢慢累積就會越來越好。");
+  }
+  return out;
+}
+function renderGradeHTML(s){
+  const g=gradeFor(s);if(!g)return"";
+  const off=new Set(g.off||[]);
+  const chips=(g.tags||[]).map(t=>`<button class="tag ${t.kind==="weak"?"w":"s"} ${off.has(t.id)?"":"on"}" onclick="togGrade('${t.id}')">${esc(t.label)}</button>`).join("");
+  return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢（本機資料，不上雲）</span></h4>
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；產生評語會溫柔引用趨勢，不寫分數排名。</p>
+  <div class="tags">${chips}</div></div>`;
+}
+
 function gen(silent){
   const s=st[cur];if(!s)return;
   if(!silent&&s.c&&s.c.trim()&&!confirm("重新產生會覆蓋目前評語與建議，確定？"))return;
@@ -1011,19 +1220,26 @@ function gen(silent){
     const wf=sh(s.w).map(k=>frag(W,k)).filter(Boolean);
     const op=rnd(openers);
     let parts=[];
-    if(sf.length){
+    const gsents=gradeSentences(s,nm,rnd);
+    const gFresh=gsents.filter(v=>!usedText.includes(v.replace(nm,"").slice(0,14)));
+    const gsent=gsents.length?rnd(gFresh.length?gFresh:gsents):null;
+    if(gsent){
+      parts.push(gsent);
+      if(sf.length&&Math.random()<0.8)parts.push(sf[0]+"。");
+    }else if(sf.length){
       parts.push(op+"，"+sf[0]+"。");
       if(sf[1]&&Math.random()<0.75)parts.push(sf[1]+"。");
     }else{
       parts.push(op+"表現還算穩定，沒有太大的狀況。");
     }
-    if(wf.length)parts.push(rnd(weakLead)+wf[0]+"。");
+    const gradeWeak=gradeTagsOn(s).some(t=>t.kind==="weak");
+    if(wf.length&&!gradeWeak)parts.push(rnd(weakLead)+wf[0]+"。");
     const cl2=rnd(closers);if(cl2&&Math.random()<0.6)parts.push(cl2);
     let t=parts.join("");
     if(len(t)>MAX){
       /* 太長就先拿掉結尾句、再拿掉第二個優點，保留觀察＋提醒 */
       t=parts.filter(p=>p!==cl2).join("");
-      if(len(t)>MAX&&parts.length>2)t=[parts[0],parts[parts.length-(wf.length?1:0)]].filter(Boolean).join("");
+      if(len(t)>MAX&&parts.length>2)t=[parts[0],parts[parts.length-((wf.length&&!gradeWeak)?1:0)]].filter(Boolean).join("");
       if(len(t)>MAX)continue;
     }
     /* 評分：長度接近上限但不塞滿、句數2-3句、句子長短不一、沒跟全班重複 */
@@ -1032,7 +1248,8 @@ function gen(silent){
     let score=-Math.abs(len(t)-target)*1.4+spread*0.5+(parts.length>=2&&parts.length<=3?6:0);
     const opKey=op.replace(nm,"");
     if(opKey&&usedText.includes(opKey))score-=10;
-    if(wf.length&&!t.includes(wf[0].slice(0,8)))score-=60;
+    if(wf.length&&!gradeWeak&&!t.includes(wf[0].slice(0,8)))score-=60;
+    if(gsent&&t.includes(gsent.slice(0,10)))score+=25;
     if(usedText.includes(t.slice(0,12)))score-=40;
     if(score>bs){bs=score;best=t}
   }
@@ -1103,7 +1320,7 @@ function render(keep){
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
   ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
-  ${renderPeerReferenceHTML(s)}
+  ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}
   ${grp("✨ 優點與表現",SC,"s","s")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
   <div class="row"><label>語氣 <select onchange="tone=this.value;save()"><option value="lively" ${tone=="lively"?"selected":""}>活潑親切（高中老師）</option><option value="humor" ${tone=="humor"?"selected":""}>幽默俏皮</option><option value="cheer" ${tone=="cheer"?"selected":""}>熱血加油</option><option value="gentle" ${tone=="gentle"?"selected":""}>溫柔貼心</option><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="formal" ${tone=="formal"?"selected":""}>簡潔正式</option></select></label>
   <label>稱呼 <select onchange="cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
@@ -1134,7 +1351,7 @@ function dl(){const html='<html xmlns:o="urn:schemas-microsoft-com:office:office
   try{const u=URL.createObjectURL(new Blob(["\ufeff"+html],{type:"application/msword"})),a=document.createElement("a");a.href=u;a.download="學期末學生評語.doc";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$("cpm").textContent="已下載。上傳到 Google 雲端硬碟後，用「Google 文件」開啟即可。"}catch(e){$("cpm").textContent="下載失敗，請改用「複製表格」"}}
 function cp(){const t=st.map(s=>s.no+"\t"+s.name+"\t"+(s.c||"").replace(/\s+/g," ")+"\t"+(s.a||"").replace(/\s+/g," ")).join("\n"),x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();
   if(!ok&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>$("cpm").textContent="已複製 ✓（可貼到試算表）").catch(()=>$("cpm").textContent="請手動複製");else $("cpm").textContent=ok?"已複製 ✓（可貼到試算表）":"請手動複製"}
-render();
+render();gradeMsgUI();
 const SYNC_SETTINGS_KEY="cm1_sync_settings";
 function backupJSON(){
  const payload={version:1,exportedAt:new Date().toISOString(),st,cur,tone,cl};
