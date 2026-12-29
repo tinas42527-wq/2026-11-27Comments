@@ -109,11 +109,22 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
 
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（評語引用趨勢）</summary>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績只存這台裝置，不上雲、不進備份；評語只寫趨勢，不寫分數排名。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績預設只存這台裝置、不進備份；評語只寫趨勢，不寫分數排名。想換裝置用，可用下方密碼加密上雲（雲端只有密文）。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
       <p class="hint" id="gradeMsg" style="margin:4px 0 0"></p>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)">
+        <strong style="font-size:12px">🔐 成績趨勢加密上雲</strong>
+        <p class="hint" style="margin:4px 0">先在下方「備份與跨裝置同步」進階區填好 Firebase 網址與同步識別碼。設定密碼（至少 8 碼，建議英數混合）後加密上傳；換裝置輸入同一密碼解密還原。密碼只記在本次開啟的記憶體，不存裝置；忘記密碼無法解開，請重新匯入 Excel。備份匯出不含成績（連密文也不含）。</p>
+        <label style="font-size:12px;display:block">加密密碼</label>
+        <input type="password" id="gradePw" autocomplete="new-password" placeholder="至少 8 碼" style="width:100%" oninput="gradePwStrength()">
+        <label style="font-size:12px;display:block;margin-top:4px">再輸入一次（上傳時確認）</label>
+        <input type="password" id="gradePw2" autocomplete="new-password" placeholder="與上方相同" style="width:100%">
+        <p class="hint" id="gradePwHint" style="margin:4px 0 0"></p>
+        <div class="row" style="margin-top:4px"><button onclick="uploadGradesEnc()">🔒 加密上傳</button><button onclick="downloadGradesEnc()">🔓 下載解密還原</button></div>
+        <p class="hint" id="gradeCloudMsg" style="margin:4px 0 0"></p>
+      </div>
       <div class="row" style="margin-top:4px"><button onclick="clearGrades()">清除本機成績趨勢</button></div>
     </details>
 
@@ -1145,7 +1156,7 @@ async function importGrades(){
         if(created){cur=0;save()}
       }
       const matched=st.filter(s=>gradeFor(s)).length;
-      if(m)m.textContent="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。只存本機、不上雲。";
+      if(m)m.textContent="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。預設只存本機；加密上雲請用下方按鈕。";
       render(true);
     }catch(e){if(m)m.textContent="匯入失敗："+(e.message||"檔案格式不正確");alert("成績匯入失敗："+(e.message||"檔案格式不正確"))}
   };
@@ -1352,6 +1363,70 @@ function dl(){const html='<html xmlns:o="urn:schemas-microsoft-com:office:office
 function cp(){const t=st.map(s=>s.no+"\t"+s.name+"\t"+(s.c||"").replace(/\s+/g," ")+"\t"+(s.a||"").replace(/\s+/g," ")).join("\n"),x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();
   if(!ok&&navigator.clipboard)navigator.clipboard.writeText(t).then(()=>$("cpm").textContent="已複製 ✓（可貼到試算表）").catch(()=>$("cpm").textContent="請手動複製");else $("cpm").textContent=ok?"已複製 ✓（可貼到試算表）":"請手動複製"}
 render();gradeMsgUI();
+
+/* ===== 成績趨勢加密上雲（PBKDF2 + AES-GCM，雲端只有密文）=====
+   密文存在同步識別碼衍生的獨立路徑（識別碼_grades_enc），
+   一般同步整包覆寫識別碼節點時不會洗掉密文。
+   密碼只放本次開啟的記憶體變數，不存 localStorage、不寫入程式碼。 */
+let gradePwMem="";
+function gradeCloudMsg(t){const m=$("gradeCloudMsg");if(m)m.textContent=t}
+function gradePwStrength(){
+ const pw=($("gradePw")?.value||""),h=$("gradePwHint");if(!h)return;
+ if(!pw){h.textContent=gradePwMem?"已記住本次密碼（只在記憶體），可直接上傳／下載。":"";return}
+ let sc=0;if(pw.length>=8)sc++;if(pw.length>=12)sc++;if(/[a-zA-Z]/.test(pw)&&/\d/.test(pw))sc++;if(/[^a-zA-Z0-9]/.test(pw))sc++;
+ h.textContent="密碼強度：" + (sc<=1?"弱（建議至少 8 碼、英數混合）":sc===2?"普通":sc===3?"不錯":"很強");
+}
+function b64enc(buf){const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+function b64dec(str){const bin=atob(str),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function gradeDeriveKey(pw,salt,iter){
+ const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+function gradeCloudPath(cfg){return cfg.url+"/"+encodeURIComponent(cfg.key+"_grades_enc")+".json"}
+async function uploadGradesEnc(){
+ try{
+  if(!gradeData||!gradeData.bySeat||!Object.keys(gradeData.bySeat).length){alert("還沒有成績趨勢可上傳，請先匯入成績 Excel。");return}
+  const cfg=getSyncSettings();if(!cfg){alert("請先在下方「備份與跨裝置同步」進階區填寫並儲存 Firebase 網址與同步識別碼。");return}
+  const pw=($("gradePw")?.value||"")||gradePwMem,pw2=$("gradePw2")?.value||"";
+  if(!pw){alert("請先設定加密密碼，未設定密碼不會上傳。");return}
+  if(pw.length<8){alert("密碼至少 8 碼，建議英數混合。");return}
+  if($("gradePw")?.value&&pw!==pw2){alert("兩次密碼不一致，請重新輸入。");return}
+  if(!confirm("將成績趨勢加密後上傳雲端？雲端只存密文，換裝置需同一密碼解密。"))return;
+  gradeCloudMsg("加密上傳中…");
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),iter=210000;
+  const key=await gradeDeriveKey(pw,salt,iter);
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(cfg.key)},key,new TextEncoder().encode(JSON.stringify(gradeData)));
+  const rec={v:1,alg:"PBKDF2-SHA256+AES-GCM",iter,salt:b64enc(salt),iv:b64enc(iv),ct:b64enc(ct),updatedAt:new Date().toISOString()};
+  const r=await fetch(gradeCloudPath(cfg),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
+  if(!r.ok)throw new Error("http "+r.status);
+  gradePwMem=pw;if($("gradePw"))$("gradePw").value="";if($("gradePw2"))$("gradePw2").value="";gradePwStrength();
+  gradeCloudMsg("✓ 已加密上傳 "+new Date().toLocaleString("zh-TW",{hour12:false})+"（雲端只有密文）");
+ }catch(e){gradeCloudMsg("⚠ 加密上傳失敗，請確認網路與資料庫權限，本機成績未受影響。")}
+}
+async function downloadGradesEnc(){
+ try{
+  const cfg=getSyncSettings();if(!cfg){alert("請先在下方「備份與跨裝置同步」進階區填寫並儲存 Firebase 網址與同步識別碼。");return}
+  const pw=($("gradePw")?.value||"")||gradePwMem;
+  if(!pw){alert("請輸入加密密碼。忘記密碼無法解開，請重新匯入成績 Excel。");return}
+  gradeCloudMsg("下載解密中…");
+  const r=await fetch(gradeCloudPath(cfg));
+  if(!r.ok)throw new Error("http "+r.status);
+  const rec=await r.json();
+  if(!rec||!rec.ct||!rec.salt||!rec.iv){gradeCloudMsg("雲端還沒有加密成績，請先在原裝置加密上傳。");return}
+  let plain;
+  try{
+   const key=await gradeDeriveKey(pw,b64dec(rec.salt),Number(rec.iter)||210000);
+   plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64dec(rec.iv),additionalData:new TextEncoder().encode(cfg.key)},key,b64dec(rec.ct));
+  }catch(e){gradeCloudMsg("⚠ 密碼錯誤，無法解密，本機成績未被覆蓋。忘記密碼請重新匯入 Excel。");return}
+  const data=JSON.parse(new TextDecoder().decode(plain));
+  if(!data||typeof data.bySeat!=="object"||!data.bySeat){gradeCloudMsg("⚠ 解密內容格式不正確，未覆蓋本機成績。");return}
+  if(gradeData&&Object.keys(gradeData.bySeat||{}).length&&!confirm("解密成功。還原將取代本機目前的成績趨勢，確定？")){gradeCloudMsg("已取消還原，本機成績未變更。");return}
+  gradeData=data;saveGrades();gradePwMem=pw;
+  if($("gradePw"))$("gradePw").value="";if($("gradePw2"))$("gradePw2").value="";gradePwStrength();
+  gradeMsgUI();render(true);
+  gradeCloudMsg("✓ 已解密還原 "+Object.keys(data.bySeat).length+" 人成績趨勢 "+new Date().toLocaleString("zh-TW",{hour12:false}));
+ }catch(e){gradeCloudMsg("⚠ 下載失敗，請確認網路與資料庫權限，本機成績未受影響。")}
+}
 const SYNC_SETTINGS_KEY="cm1_sync_settings";
 function backupJSON(){
  const payload={version:1,exportedAt:new Date().toISOString(),st,cur,tone,cl};
