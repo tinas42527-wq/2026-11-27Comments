@@ -29,11 +29,12 @@ button:hover{filter:brightness(.96)}
 #list{max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:10px}
 @media(max-width:760px){#list{max-height:220px}}
 .st{display:flex;gap:8px;align-items:center;text-align:left;width:100%;border-radius:9px;padding:7px 10px}
-.st.on{background:linear-gradient(135deg,#dff3e7,#dcecfb);border-color:var(--ac);font-weight:700}.st.on .dot::before{content:"✓ "}
+.st.on{background:linear-gradient(135deg,#dff3e7,#dcecfb);border-color:var(--ac);font-weight:700}
 .st .no{color:var(--mu);width:24px;font-size:12px}
 .st .badge{font-size:10px;padding:1px 6px;border-radius:6px;background:var(--bls);color:var(--bl);font-weight:600}
-.st .dot{margin-left:auto;font-size:12px;color:var(--mu)}
-.st.done .dot{color:var(--ac)}
+.st .dot{margin-left:auto;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;background:#eef1f4;color:#778;white-space:nowrap}
+.st.done .dot{background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2}
+.curMark{font-size:12px;font-weight:700;padding:3px 11px;border-radius:99px;background:#eef1f4;color:#778}.curMark.done{background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2}
 h3{font-size:14px;margin:14px 0 6px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{border-radius:99px;padding:3px 12px;font-size:13px}
@@ -1339,11 +1340,11 @@ function renderPeerReferenceHTML(s) {
 function render(keep){
   const done=st.filter(s=>s.c.trim()).length;
   $("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
-  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${esc(s.no)}</span>${esc(s.name)}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${s.c.trim()?"✓":"○"}</span></button>`).join("");
+  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${esc(s.no)}</span>${esc(s.name)}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${s.c.trim()?"✓ 已存":"未寫"}</span></button>`).join("");
   const ed=$("ed");
   if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
-  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b>
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b><span class="curMark ${s.c.trim()?"done":""}" id="curMark">${s.c.trim()?"✓ 已存，可再改":"未寫"}</span>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}
   ${grp("✨ 優點與表現",SC,"s","s")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
@@ -1359,7 +1360,10 @@ function render(keep){
 
 function updA(t){const s=st[cur];s.a=t.value;const n=[...s.a].length;$("cna").textContent=n+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");save()}
 function upd(t){const s=st[cur];s.c=t.value;const n=[...s.c].length;$("cn").textContent=n+" 字";$("cn").className="cnt "+(n>MAX?"bad":"");save();
-  const done=st.filter(x=>x.c.trim()).length;$("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%"}
+  const done=st.filter(x=>x.c.trim()).length;$("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
+  const has=!!s.c.trim(),btn=$("list").children[cur];
+  if(btn){btn.classList.toggle("done",has);const d=btn.querySelector(".dot");if(d)d.textContent=has?"✓ 已存":"未寫"}
+  const cm=$("curMark");if(cm){cm.textContent=has?"✓ 已存，可再改":"未寫";cm.classList.toggle("done",has)}}
 function go(d){const i=cur+d;if(i>=0&&i<st.length)sel(i)}
 function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function tbl(){const c='style="border:1px solid #666;padding:6px 8px;vertical-align:top;color:#000;background:#fff;font:14px/1.6 sans-serif"',hc='style="border:1px solid #666;padding:6px 8px;color:#000;background:#e8e8e8;font:bold 14px sans-serif"';
