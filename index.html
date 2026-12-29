@@ -12,6 +12,7 @@
 body{margin:0;background:linear-gradient(135deg,#fdfbe8,#e8f7ee 35%,#e3f0fd 70%,#efe9fb);background-attachment:fixed;color:var(--tx);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) body{background:linear-gradient(135deg,#1a2018,#16241e 40%,#16202e 75%,#201a30)}}
 .savePill{font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2;white-space:nowrap}.savePill.bad{background:#fde8e8;color:#a11;border-color:#f3b8b8}
+.gradePill{display:inline-block;font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:99px;background:#eef1f4;color:#667;border:1px solid var(--bd);margin:6px 0 2px;line-height:1.5}.gradePill.ok{background:#e1f1e9;color:#1e6b4a;border-color:#bfe3d2}
 header{padding:16px 20px 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 h1{font-size:20px;margin:0}
 .bar{height:8px;background:var(--bd);border-radius:9px;overflow:hidden;min-width:160px;flex:1;max-width:320px}
@@ -109,6 +110,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
 
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（評語引用趨勢）</summary>
+      <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
       <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績存這台裝置、不進備份檔；評語只寫趨勢，不寫分數排名。想換裝置用，可用下方一鍵上雲（免密碼，只有老師看）。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
@@ -1020,8 +1022,24 @@ function saveGrades(){try{if(gradeData)localStorage.setItem(GRADE_KEY,JSON.strin
 function gradeFor(s){if(!gradeData||!gradeData.bySeat)return null;return gradeData.bySeat[String(Number(s.no))]||null}
 function gradeTagsOn(s){const g=gradeFor(s);if(!g)return[];const off=new Set(g.off||[]);return (g.tags||[]).filter(t=>!off.has(t.id))}
 function togGrade(id){const s=st[cur],g=gradeFor(s);if(!g)return;g.off=g.off||[];const i=g.off.indexOf(id);i<0?g.off.push(id):g.off.splice(i,1);saveGrades();render(true)}
-function clearGrades(){if(!confirm("清除本機成績趨勢？評語與名單不受影響。"))return;gradeData=null;saveGrades();const m=$("gradeMsg");if(m)m.textContent="已清除本機成績趨勢。";render(true)}
-function gradeMsgUI(){const m=$("gradeMsg");if(!m)return;if(gradeData&&gradeData.bySeat){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），存本機，可一鍵上雲。"}}
+function clearGrades(){if(!confirm("清除本機成績趨勢？評語與名單不受影響。"))return;gradeData=null;saveGrades();gradeMsgUI();const m=$("gradeMsg");if(m)m.textContent="已清除本機成績趨勢。";render(true)}
+function fmtHM(iso){const d=new Date(iso);if(isNaN(d))return"";return d.toLocaleTimeString("zh-TW",{hour12:false,hour:"2-digit",minute:"2-digit"})}
+function gradeMsgUI(){
+  const pill=$("gradePill"),m=$("gradeMsg");
+  const has=gradeData&&gradeData.bySeat&&Object.keys(gradeData.bySeat).length;
+  if(pill){
+    if(has){
+      const n=Object.keys(gradeData.bySeat).length,ns=(gradeData.subjects||[]).length;
+      let t="✓ 已匯入成績 "+n+"人・共同科目"+ns+"科";
+      const hm=fmtHM(gradeData.importedAt);if(hm)t+="・"+hm;
+      if(gradeData.cloudAt)t+="　☁️ 已上傳 "+fmtHM(gradeData.cloudAt);
+      if(gradeData.restoredAt)t+="　⬇️ 已下載還原 "+fmtHM(gradeData.restoredAt);
+      pill.textContent=t;pill.classList.add("ok");
+    }else{pill.textContent="尚未匯入成績";pill.classList.remove("ok")}
+  }
+  if(m&&has){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），存本機，可一鍵上雲。"}
+  else if(m&&!has)m.textContent="";
+}
 
 /* --- 最小 XLSX 解析（ZIP + XML，瀏覽器本機，不上傳）--- */
 async function unzipEntries(buf){
@@ -1151,6 +1169,7 @@ async function importGrades(){
         if(created){cur=0;save()}
       }
       const matched=st.filter(s=>gradeFor(s)).length;
+      gradeMsgUI();
       if(m)m.textContent="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。存本機；上雲請用下方按鈕。";
       render(true);
     }catch(e){if(m)m.textContent="匯入失敗："+(e.message||"檔案格式不正確");alert("成績匯入失敗："+(e.message||"檔案格式不正確"))}
@@ -1379,7 +1398,8 @@ function normGradeData(data){
  }
  if(!Object.keys(bySeat).length)return null;
  return{subjects:Array.isArray(data.subjects)?data.subjects:[],bySeat,
-  exams:Array.isArray(data.exams)?data.exams:[],importedAt:data.importedAt||""};
+  exams:Array.isArray(data.exams)?data.exams:[],importedAt:data.importedAt||"",
+  cloudAt:data.cloudAt||"",restoredAt:data.restoredAt||""};
 }
 async function uploadGradesCloud(){
  try{
@@ -1390,6 +1410,7 @@ async function uploadGradesCloud(){
   const rec={v:2,updatedAt:new Date().toISOString(),data:gradeData};
   const r=await fetch(gradeCloudPath(cfg),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
   if(!r.ok)throw new Error("http "+r.status);
+  gradeData.cloudAt=new Date().toISOString();saveGrades();gradeMsgUI();
   gradeCloudMsg("✓ 已上傳 "+new Date().toLocaleString("zh-TW",{hour12:false})+"，換裝置按「下載還原」即可。");
  }catch(e){gradeCloudMsg("⚠ 上傳失敗，請確認網路與資料庫權限，本機成績未受影響。")}
 }
@@ -1406,6 +1427,8 @@ async function downloadGradesCloud(){
   if(!data){gradeCloudMsg("⚠ 雲端成績格式不正確，未覆蓋本機成績。");return}
   if(gradeData&&Object.keys(gradeData.bySeat||{}).length&&!confirm("下載還原將取代本機目前的成績趨勢，確定？")){gradeCloudMsg("已取消還原，本機成績未變更。");return}
   gradeData=data;
+  gradeData.restoredAt=new Date().toISOString();
+  if(rec.updatedAt)gradeData.cloudAt=rec.updatedAt;
   if(!saveGrades()){gradeCloudMsg("⚠ 本機儲存空間不足，還原未完成。");return}
   gradeMsgUI();render(true);
   gradeCloudMsg("✓ 已下載還原 "+Object.keys(data.bySeat).length+" 人成績趨勢 "+new Date().toLocaleString("zh-TW",{hour12:false}));
