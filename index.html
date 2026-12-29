@@ -110,9 +110,9 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
     </details>
 
         <details id="gradeImp" class="subPanel">
-      <summary>📈 匯入成績 Excel（評語引用趨勢）</summary>
+      <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績存這台裝置、不進備份檔；評語只寫趨勢，不寫分數排名。想換裝置用，可用下方一鍵上雲（免密碼，只有老師看）。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績存這台裝置、不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。想換裝置用，可用下方一鍵上雲（免密碼，只有老師看）。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
@@ -515,7 +515,7 @@ const KC=mk(K,{"學習方法":"設定目標 訂定計畫 做好預習 訂正檢�
 
 const DL=new Set([...SC.filter(c=>["品德態度","人際合作","服務領導","才藝與生活"].includes(c[0])),...WC.filter(c=>["課堂表現","出席與生活","情緒與心態","人際互動"].includes(c[0]))].flatMap(c=>c[1]));
 let st=[],cur=null,tone="lively",cl="given";
-function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:Array.isArray(x.s)?x.s:[],w:Array.isArray(x.w)?x.w:[],k:Array.isArray(x.k)?x.k:[],c:String(x.c||""),a:String(x.a||""),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
+function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:Array.isArray(x.s)?x.s:[],w:Array.isArray(x.w)?x.w:[],k:Array.isArray(x.k)?x.k:[],c:String(x.c||""),a:String(x.a||""),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
 function normState(d){st=normStudents(d&&d.st);cur=(Number.isInteger(d&&d.cur)&&d.cur>=0&&d.cur<st.length)?d.cur:(st.length?0:null);tone=(d&&d.tone)||"lively";cl=(d&&d.cl)||"given"}
 try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d)normState(d)}catch(e){}
 function save(){const pill=document.getElementById("savePill");try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}));if(pill){pill.textContent="✓ 已儲存 "+new Date().toLocaleTimeString("zh-TW",{hour12:false});pill.classList.remove("bad")}return true}catch(e){if(pill){pill.textContent="⚠ 儲存失敗，請下載備份";pill.classList.add("bad")}return false}}
@@ -858,6 +858,7 @@ function adoptSuggestionFromPeer(rawText) {
     clean += "。";
   }
   s.a = clean;
+  s.aSrc = "hand";
   save();
   render(true);
 }
@@ -868,10 +869,10 @@ function batchGenerateAll() {
   let count = 0;
   st.forEach((student, idx) => {
     if (!student.c || !student.c.trim()) {
-      const keepA = student.a;
+      const keepA = (student.a && student.a.trim() && student.aSrc !== "auto") ? student.a : null;
       cur = idx;
       gen(true);
-      if (keepA && keepA.trim()) student.a = keepA;
+      if (keepA) { student.a = keepA; student.aSrc = "hand"; }
       count++;
     }
   });
@@ -1177,59 +1178,89 @@ async function importGrades(){
   };
   f.click();
 }
-/* 溫柔鼓勵的趨勢句：先肯定、待加強寫成期待，不寫分數排名 */
-function gradeSentences(s,nm,rnd){
+/* 成績趨勢放「導師具體建議」：30 字內溫柔版，評語只保留肯定、不重複趨勢句 */
+function gradeAdviceOptions(s){
   const tags=gradeTagsOn(s);if(!tags.length)return[];
-  const g=gradeFor(s);
   const has=id=>tags.some(t=>t.id===id);
   const upSubs=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj);
   const weakSub=(tags.find(t=>t.kind==="weak")||{}).subj;
   const strongSub=(tags.find(t=>t.kind==="strong")||{}).subj;
-  const out=[];
-  const upTxt=upSubs.length?upSubs.join("、"):null;
-  if(upTxt&&weakSub){
-    out.push(nm+"，"+upTxt+"這次進步很多，看得出你有下功夫；"+weakSub+"慢慢來，先把錯題弄懂，老師相信你會越來越穩。");
-    out.push(nm+"這學期"+upTxt+"都有往前走，真的很棒；"+weakSub+"不用急，一步一步來就好。");
-    out.push("老師有看到你的努力，"+upTxt+"進步很明顯；"+weakSub+"我們慢慢補起來，你做得到的。");
-    out.push(nm+"，"+upTxt+"這學期進步得很有感，辛苦有回報；"+weakSub+"別擔心，慢慢來，老師陪你一起補。");
-    out.push(nm+"這學期"+upTxt+"都更穩了，很替你高興；"+weakSub+"先弄懂錯題就好，一步一步來。");
-    out.push("看得出"+nm+"有認真，"+upTxt+"進步不少；"+weakSub+"不用給自己太大壓力，慢慢跟上就好。");
-  }else if(upTxt){
-    out.push(nm+"，"+upTxt+"這次進步很多，看得出你有下功夫，老師很替你開心。");
-    out.push(nm+"這學期"+upTxt+"都有往前走，繼續保持這份踏實就很好。");
-    out.push("老師有看到你的努力，"+upTxt+"進步很明顯，真的很棒。");
-    out.push(nm+"，"+upTxt+"這學期進步得很有感，辛苦有回報，繼續保持。");
-    out.push(nm+"這學期"+upTxt+"都更穩了，很替你高興，要對自己有信心。");
+  const up=upSubs.join("、");
+  let out=[];
+  if(up&&weakSub){
+    out=[
+      up+"進步很多，"+weakSub+"慢慢訂正，會越來越穩。",
+      up+"有進步，"+weakSub+"先訂正錯題，慢慢來就好。",
+      up+"進步明顯，"+weakSub+"不用急，一步一步來。",
+      up+"進步很多，"+weakSub+"慢慢補，老師相信你。"
+    ];
+  }else if(up){
+    out=[
+      up+"進步很多，繼續保持，會越來越穩。",
+      up+"進步明顯，踏實複習，繼續加油。",
+      up+"有往前走，保持節奏，對自己有信心。",
+      up+"進步很多，穩穩保持，老師很看好你。"
+    ];
+  }else if(strongSub&&weakSub){
+    out=[
+      strongSub+"表現亮眼，"+weakSub+"慢慢訂正就好。",
+      strongSub+"很穩，"+weakSub+"先訂正錯題，慢慢來。"
+    ];
+  }else if(weakSub){
+    out=[
+      weakSub+"慢慢來，先訂正錯題，老師相信你。",
+      weakSub+"不用急，一步一步把錯題弄懂。",
+      weakSub+"先補基礎，慢慢來，會越來越穩。"
+    ];
+  }else if(strongSub){
+    out=[
+      strongSub+"表現亮眼，繼續保持，對自己有信心。",
+      strongSub+"是強項，穩穩保持，繼續加油。"
+    ];
   }else if(has("up-all")){
-    out.push(nm+"這學期整體進步不少，看得出你有認真，繼續保持就好。");
-    out.push(nm+"，這次比之前更穩了，老師很替你開心。");
+    out=[
+      "整體進步不少，繼續保持，會越來越穩。",
+      "這次更穩了，踏實複習，繼續往前走。"
+    ];
+  }else if(has("stable")){
+    out=[
+      "表現大致穩定，慢慢累積，會越來越好。",
+      "穩穩保持就好，慢慢累積，會更進步。"
+    ];
   }
-  if(strongSub&&!upTxt){
-    out.push(nm+"的"+strongSub+"表現很亮眼，繼續保持，老師很看好你。");
-    out.push(nm+"，"+strongSub+"一直是你的強項，很棒，繼續加油。");
-  }
-  if(weakSub&&!upTxt&&!has("up-all")){
-    out.push(nm+"這學期有認真在學，"+weakSub+"慢慢來，先把錯題弄懂，老師相信你會越來越穩。");
-    out.push(nm+"，"+weakSub+"這次比較吃力沒關係，我們一步一步來，你做得到的。");
-  }
-  if(has("stable")&&!out.length){
-    out.push(nm+"這學期表現大致穩定，繼續保持這份踏實，老師很放心。");
-    out.push(nm+"，成績穩穩的，慢慢累積就會越來越好。");
-  }
-  return out;
+  return out.filter(x=>[...x].length<=MAXA);
+}
+function gradeAdvice(s,rnd,usedText){
+  const opts=gradeAdviceOptions(s);if(!opts.length)return"";
+  const freshOpts=opts.filter(x=>!(usedText||"").includes(x));
+  return rnd(freshOpts.length?freshOpts:opts);
+}
+/* 評語裡的肯定句：不提科目與趨勢細節，避免和導師建議重複 */
+function gradeAffirmations(nm,formal){
+  return formal?[
+    nm+"本學期學習態度認真，值得肯定。",
+    nm+"這一學期肯下功夫，老師都看在眼裡。"
+  ]:[
+    nm+"這學期看得出有認真，老師有看到你的努力。",
+    nm+"這一學期肯下功夫，辛苦有被看見。",
+    "老師有看到"+nm+"的努力，這學期滿踏實的。",
+    nm+"這學期有穩下來，學習態度值得肯定。"
+  ];
 }
 function renderGradeHTML(s){
   const g=gradeFor(s);if(!g)return"";
   const off=new Set(g.off||[]);
   const chips=(g.tags||[]).map(t=>`<button class="tag ${t.kind==="weak"?"w":"s"} ${off.has(t.id)?"":"on"}" onclick="togGrade('${t.id}')">${esc(t.label)}</button>`).join("");
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；產生評語會溫柔引用趨勢，不寫分數排名。</p>
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋。</p>
   <div class="tags">${chips}</div></div>`;
 }
 
 function gen(silent){
   const s=st[cur];if(!s)return;
-  if(!silent&&s.c&&s.c.trim()&&!confirm("重新產生會覆蓋目前評語與建議，確定？"))return;
+  /* 手寫（或舊資料未標記）的導師建議不覆蓋；程式自動產生的才可重按換說法 */
+  const keepAdvice=!!(s.a&&s.a.trim()&&s.aSrc!=="auto");
+  if(!silent&&s.c&&s.c.trim()&&!confirm(keepAdvice?"重新產生會覆蓋目前評語；手寫的導師建議會保留，確定？":"重新產生會覆蓋目前評語與建議，確定？"))return;
   const rnd=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),len=t=>[...t].length;
   const formal=tone==="formal";
   const nm=formal?s.name+"同學":(cl=="full"?s.name:cl=="tong"?s.name+"同學":(s.name.length>2?s.name.slice(1):s.name));
@@ -1237,35 +1268,36 @@ function gen(silent){
   const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n");
   const fresh=vs=>{const f=vs.filter(v=>!usedText.includes(v.slice(0,10)));return f.length?f:vs};
   const frag=(bank,k)=>{const vs=NAT[k]||((bank.find(x=>x[0]==k)||[]).slice(1));return vs.length?rnd(fresh(vs)):null};
+  const hasGrade=gradeTagsOn(s).length>0;
   const openers=formal?[nm+"本學期",nm+"這一學期"]:[nm+"這學期",nm+"這一學期下來",nm+"整體來說","老師觀察到，"+nm,nm+"這學期有穩下來"];
   const weakLead=formal?["惟","尚待加強的是，"]:["還有一點想提醒你，","比較需要調整的是，","下學期再留意一點，","有一點還可以更好，",""];
-  const closers=formal?["期許持續精進。","盼下學期更上層樓。"]:["下學期繼續保持就好。","老師滿期待你下學期的表現。","保持下去，會越來越穩。",""];
+  /* 結尾避開「越來越穩」等趨勢句用語，避免和導師建議重複 */
+  const closers=formal?["期許持續精進。","盼下學期更上層樓。"]:["下學期繼續保持就好。","老師滿期待你下學期的表現。",""];
   let best=null,bs=-1;
   for(let n=0;n<120;n++){
-    const sf=sh(s.s).map(k=>frag(S,k)).filter(Boolean);
+    /* 有成績趨勢時，評語不再寫「成績進步」類句子，趨勢細節只放導師建議 */
+    const sf=sh(s.s.filter(k=>!(hasGrade&&k==="成績進步"))).map(k=>frag(S,k)).filter(Boolean);
     const wf=sh(s.w).map(k=>frag(W,k)).filter(Boolean);
     const op=rnd(openers);
     let parts=[];
-    const gsents=gradeSentences(s,nm,rnd);
-    const gFresh=gsents.filter(v=>!usedText.includes(v.replace(nm,"").slice(0,14)));
-    const gsent=gsents.length?rnd(gFresh.length?gFresh:gsents):null;
-    if(gsent){
-      parts.push(gsent);
-      if(sf.length&&Math.random()<0.8)parts.push(sf[0]+"。");
-    }else if(sf.length){
+    if(sf.length){
       parts.push(op+"，"+sf[0]+"。");
       if(sf[1]&&Math.random()<0.75)parts.push(sf[1]+"。");
+    }else if(hasGrade){
+      /* 評語保留肯定，趨勢下一步放導師建議；肯定句型避開全班已用過的 */
+      const affs=gradeAffirmations(nm,formal);
+      const affFresh=affs.filter(v=>!usedText.includes(v.replace(nm,"").slice(0,12)));
+      parts.push(rnd(affFresh.length?affFresh:affs));
     }else{
       parts.push(op+"表現還算穩定，沒有太大的狀況。");
     }
-    const gradeWeak=gradeTagsOn(s).some(t=>t.kind==="weak");
-    if(wf.length&&!gradeWeak)parts.push(rnd(weakLead)+wf[0]+"。");
+    if(wf.length)parts.push(rnd(weakLead)+wf[0]+"。");
     const cl2=rnd(closers);if(cl2&&Math.random()<0.6)parts.push(cl2);
     let t=parts.join("");
     if(len(t)>MAX){
       /* 太長就先拿掉結尾句、再拿掉第二個優點，保留觀察＋提醒 */
       t=parts.filter(p=>p!==cl2).join("");
-      if(len(t)>MAX&&parts.length>2)t=[parts[0],parts[parts.length-((wf.length&&!gradeWeak)?1:0)]].filter(Boolean).join("");
+      if(len(t)>MAX&&parts.length>2)t=[parts[0],parts[parts.length-(wf.length?1:0)]].filter(Boolean).join("");
       if(len(t)>MAX)continue;
     }
     /* 評分：長度接近上限但不塞滿、句數2-3句、句子長短不一、沒跟全班重複 */
@@ -1274,24 +1306,35 @@ function gen(silent){
     let score=-Math.abs(len(t)-target)*1.4+spread*0.5+(parts.length>=2&&parts.length<=3?6:0);
     const opKey=op.replace(nm,"");
     if(opKey&&usedText.includes(opKey))score-=10;
-    if(wf.length&&!gradeWeak&&!t.includes(wf[0].slice(0,8)))score-=60;
-    if(gsent&&t.includes(gsent.slice(0,10)))score+=25;
+    if(wf.length&&!t.includes(wf[0].slice(0,8)))score-=60;
     if(usedText.includes(t.slice(0,12)))score-=40;
     if(score>bs){bs=score;best=t}
   }
   if(!best)best=nm+"這學期表現還算穩定。";
-  /* 導師建議：具體一件事＋鼓勵，不堆口號 */
-  const advTpl=formal?[x=>"建議"+x+"。",x=>x+"。"]:[x=>x+"。",x=>"下學期"+x+"。",x=>x+"，慢慢來就好。",x=>"下學期先從這裡開始："+x+"。"];
-  let ba="";
-  const kf=sh(s.k).map(k=>{const e=K.find(x=>x[0]==k);return e?rnd(fresh(e.slice(1))):null}).filter(Boolean);
-  for(let n=0;n<40&&!ba;n++){
-    const cand=kf.length?rnd(advTpl)(kf[0]):"";
-    if(cand&&len(cand)<=MAXA)ba=cand;
+  /* 導師具體建議（最多30字）：成績趨勢優先，其次勾選的建議方向 */
+  let ba="",gradeUsed=false;
+  if(!keepAdvice){
+    /* 重按產生時也避開自己目前的自動建議，換一種說法 */
+    ba=gradeAdvice(s,rnd,usedText+(s.aSrc==="auto"?"\n"+(s.a||""):""));
+    if(ba)gradeUsed=true;
   }
-  if(!ba)ba=formal?"期許持續精進。":"下學期繼續加油，老師會陪你一起努力。";
-  if(len(ba)>MAXA)ba=[...ba].slice(0,MAXA-1).join("")+"。";
-  note="";
-  s.c=best;s.a=ba;
+  if(!keepAdvice&&!ba){
+    const advTpl=formal?[x=>"建議"+x+"。",x=>x+"。"]:[x=>x+"。",x=>"下學期"+x+"。",x=>x+"，慢慢來就好。",x=>"下學期先從這裡開始："+x+"。"];
+    const kf=sh(s.k).map(k=>{const e=K.find(x=>x[0]==k);return e?rnd(fresh(e.slice(1))):null}).filter(Boolean);
+    for(let n=0;n<40&&!ba;n++){
+      const cand=kf.length?rnd(advTpl)(kf[0]):"";
+      if(cand&&len(cand)<=MAXA)ba=cand;
+    }
+    if(!ba)ba=formal?"期許持續精進。":"下學期繼續加油，老師會陪你一起努力。";
+    if(len(ba)>MAXA)ba=[...ba].slice(0,MAXA-1).join("")+"。";
+  }
+  s.c=best;
+  if(keepAdvice){
+    note="已保留你手寫的導師建議，沒有覆蓋。";
+  }else{
+    s.a=ba;s.aSrc="auto";
+    note=gradeUsed?"成績趨勢已放進導師具體建議（"+len(ba)+" 字）。":"";
+  }
   if(!silent){save();render(true)}
 }
 
@@ -1353,13 +1396,13 @@ function render(keep){
   <button class="p" onclick="gen()">✨ 產生評語（可重按換說法）</button></div>
   <h3>評語內容（日常生活表現，最多 50 字）</h3>
   <textarea id="cm" oninput="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${esc(s.c)}</textarea>
-  <div class="row"><span class="hint">${esc(note)}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} 字</span></div>
+  <div class="row"><span class="hint">${esc(note)}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} / ${MAX} 字</span></div>
   <h3>導師具體建議（最多 30 字）</h3>
-  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="勾選「導師建議方向」後按「產生評語」，或從上方互評卡帶入。">${esc(s.a||"")}</textarea>
-  <div class="row"><span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} 字</span></div>`}
+  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="按「產生評語」會自動填入成績趨勢（30 字內）；也可手寫，手寫後不會被覆蓋。">${esc(s.a||"")}</textarea>
+  <div class="row"><span class="hint">${s.a&&s.a.trim()&&s.aSrc!=="auto"?"手寫建議，產生時不會覆蓋。":""}</span><span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} / ${MAXA} 字</span></div>`}
 
-function updA(t){const s=st[cur];s.a=t.value;const n=[...s.a].length;$("cna").textContent=n+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");save()}
-function upd(t){const s=st[cur];s.c=t.value;const n=[...s.c].length;$("cn").textContent=n+" 字";$("cn").className="cnt "+(n>MAX?"bad":"");save();
+function updA(t){const s=st[cur];s.a=t.value;s.aSrc=t.value.trim()?"hand":undefined;const n=[...s.a].length;$("cna").textContent=n+" / "+MAXA+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");save()}
+function upd(t){const s=st[cur];s.c=t.value;const n=[...s.c].length;$("cn").textContent=n+" / "+MAX+" 字";$("cn").className="cnt "+(n>MAX?"bad":"");save();
   const done=st.filter(x=>x.c.trim()).length;$("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
   const has=!!s.c.trim(),btn=$("list").children[cur];
   if(btn){btn.classList.toggle("done",has);const d=btn.querySelector(".dot");if(d)d.textContent=has?"✓ 已存":"未寫"}
