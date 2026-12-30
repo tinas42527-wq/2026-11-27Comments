@@ -605,7 +605,8 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
       e: existing ? [...(existing.e || [])] : [],
       ev: existing ? (existing.ev || "") : "",
       c: existing ? (existing.c || "") : "",
-      a: existing ? (existing.a || "") : ""
+      a: existing ? (existing.a || "") : "",
+      ...(existing && (existing.aSrc === "auto" || existing.aSrc === "hand") ? {aSrc: existing.aSrc} : {})
     };
 
     applyPeerDataToStudent(studentObj, rec, true);
@@ -871,7 +872,7 @@ function batchGenerateAll() {
   let count = 0, dupCount = 0;
   st.forEach((student, idx) => {
     if (!student.c || !student.c.trim()) {
-      const keepA = (student.a && student.a.trim() && student.aSrc !== "auto") ? student.a : null;
+      const keepA = isHandAdvice(student) ? student.a : null;
       cur = idx;
       const d = gen(true);
       if (d && d.length) dupCount++;
@@ -1242,6 +1243,77 @@ function gradeAdvice(s,rnd,usedText){
   const freshOpts=opts.filter(x=>!(usedText||"").includes(x));
   return rnd(freshOpts.length?freshOpts:opts);
 }
+/* 手寫建議保留時，成績趨勢句改在建議欄下方顯示，可一鍵合併加入，不覆蓋手寫 */
+function mergedAdvice(hand,trend){
+  const h=(hand||"").trim();if(!h)return trend;
+  return (/[。！？]$/.test(h)?h:h+"。")+trend;
+}
+function gradeShortAdviceOptions(s){
+  const tags=gradeTagsOn(s);if(!tags.length)return[];
+  const has=id=>tags.some(t=>t.id===id);
+  const up=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj).join("、");
+  const weakSub=(tags.find(t=>t.kind==="weak")||{}).subj;
+  const strongSub=(tags.find(t=>t.kind==="strong")||{}).subj;
+  if(up&&weakSub)return[up+"進步，"+weakSub+"慢慢訂正。",up+"有進步，"+weakSub+"慢慢來。",up+"進步明顯，"+weakSub+"別急。"];
+  if(up)return[up+"進步很多，繼續保持。",up+"有進步，穩穩保持。"];
+  if(strongSub&&weakSub)return[strongSub+"很穩，"+weakSub+"慢慢訂正。"];
+  if(weakSub)return[weakSub+"慢慢訂正錯題就好。",weakSub+"先補基礎，慢慢來。"];
+  if(strongSub)return[strongSub+"表現亮眼，繼續保持。"];
+  if(has("up-all"))return["整體進步，繼續保持。"];
+  if(has("stable"))return["表現穩定，慢慢累積。"];
+  return[];
+}
+/* 建議分類：只有使用者真的在建議欄編輯過（aSrc==="hand"）才算手寫；
+   程式產生的（auto、舊資料未標記、或文字正是程式句型）可被成績句合併/覆蓋 */
+function looksAutoAdvice(s){
+  const a=(s.a||"").trim();if(!a)return false;
+  if(["期許持續精進。","下學期繼續加油，老師會陪你一起努力。"].includes(a))return true;
+  if([...gradeShortAdviceOptions(s),...gradeAdviceOptions(s)].includes(a))return true;
+  for(const entry of K)for(const frag of entry.slice(1)){
+    if([frag+"。","下學期"+frag+"。","建議"+frag+"。",frag+"，慢慢來就好。","下學期先從這裡開始："+frag+"。"].includes(a))return true;
+  }
+  return false;
+}
+function isHandAdvice(s){return !!(s.a&&s.a.trim()&&s.aSrc==="hand"&&!looksAutoAdvice(s))}
+function regenAdvice(){
+  const s=st[cur];if(!s)return;
+  const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n")+"\n"+(s.a||"");
+  const ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText);
+  if(!ba){alert("這位學生目前沒有成績趨勢句可產生，請先匯入成績或勾選趨勢標籤。");return}
+  s.a=ba;s.aSrc="auto";
+  note="導師建議已重新產生，含成績趨勢句（"+[...ba].length+" 字）。";
+  save();render(true);
+}
+function gradeHintSentence(s){
+  const all=[...gradeShortAdviceOptions(s),...gradeAdviceOptions(s)];
+  if(all.some(x=>(s.a||"").includes(x)))return""; /* 已加入趨勢句就不再提示 */
+  const opts=all;
+  if(!opts.length)return"";
+  const hand=(s.a||"").trim();
+  const fitting=opts.filter(x=>[...mergedAdvice(hand,x)].length<=MAXA);
+  if(!fitting.length)return opts.slice().sort((a,b)=>[...a].length-[...b].length)[0];
+  /* 依座號姓名固定挑一句，同一位學生每次顯示相同、全班不全都同一句 */
+  let h=0;const key=String(s.no||"")+String(s.name||"");
+  for(const ch of key)h=(h*31+ch.codePointAt(0))>>>0;
+  return fitting[h%fitting.length];
+}
+function addGradeAdvice(){
+  const s=st[cur];if(!s)return;
+  const trend=gradeHintSentence(s);if(!trend)return;
+  const merged=mergedAdvice(s.a,trend);
+  if([...merged].length>MAXA){alert("合併後會超過 "+MAXA+" 字，請先縮短手寫建議再加入。");return}
+  s.a=merged;s.aSrc="hand";
+  note="成績趨勢句已加入導師建議，手寫內容保留。";
+  save();render(true);
+}
+function renderGradeAdviceHintHTML(s){
+  if(!isHandAdvice(s))return"";
+  const trend=gradeHintSentence(s);if(!trend)return"";
+  const mergedLen=[...mergedAdvice(s.a,trend)].length,fits=mergedLen<=MAXA;
+  return `<div class="row" style="background:var(--acs);border-radius:10px;padding:8px 10px;margin-top:6px;align-items:center">
+  <span class="hint" style="flex:1;min-width:200px">📈 成績趨勢句：${esc(trend)}${fits?"":"（合併後 "+mergedLen+" 字，超過 "+MAXA+" 字上限，縮短手寫後可加入）"}</span>
+  <button type="button" onclick="addGradeAdvice()" ${fits?"":"disabled"}>加入建議（合併 ${mergedLen} / ${MAXA} 字）</button></div>`;
+}
 /* 評語裡的肯定句：不提科目與趨勢細節，避免和導師建議重複 */
 function gradeAffirmations(nm,formal){
   return formal?[
@@ -1259,7 +1331,7 @@ function renderGradeHTML(s){
   const off=new Set(g.off||[]);
   const chips=(g.tags||[]).map(t=>`<button class="tag ${t.kind==="weak"?"w":"s"} ${off.has(t.id)?"":"on"}" onclick="togGrade('${t.id}')">${esc(t.label)}</button>`).join("");
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋。</p>
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。</p>
   <div class="tags">${chips}</div></div>`;
 }
 
@@ -1314,8 +1386,8 @@ function clearCustomEvent(){const s=st[cur];s.ev="";save();render(true)}
 
 function gen(silent){
   const s=st[cur];if(!s)return;
-  /* 手寫（或舊資料未標記）的導師建議不覆蓋；程式自動產生的才可重按換說法 */
-  const keepAdvice=!!(s.a&&s.a.trim()&&s.aSrc!=="auto");
+  /* 只有真的編輯過的手寫建議不覆蓋；程式產生（含舊資料未標記）可重按換說法、換成成績句 */
+  const keepAdvice=isHandAdvice(s);
   if(!silent&&s.c&&s.c.trim()&&!confirm(keepAdvice?"重新產生會覆蓋目前評語；手寫的導師建議會保留，確定？":"重新產生會覆蓋目前評語與建議，確定？"))return;
   const rnd=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),len=t=>[...t].length;
   const formal=tone==="formal";
@@ -1400,7 +1472,7 @@ function gen(silent){
   const dupsAll=dupPhrases(best,s.name,usedPhrases);const dups=dupsAll.length>=3?dupsAll:[];
   const dupNote=dups.length?"提醒：與全班重複用詞「"+dups.slice(0,3).join("、")+"」，可重按換說法。":"";
   if(keepAdvice){
-    note="已保留你手寫的導師建議，沒有覆蓋。"+dupNote;
+    note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";
     note=(gradeUsed?"成績趨勢已放進導師具體建議（"+len(ba)+" 字）。":"")+dupNote;
@@ -1470,9 +1542,10 @@ function render(keep){
   <div class="row"><span class="hint">${esc(note)}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} / ${MAX} 字</span></div>
   <h3>導師具體建議（最多 30 字）</h3>
   <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="按「產生評語」會自動填入成績趨勢（30 字內）；也可手寫，手寫後不會被覆蓋。">${esc(s.a||"")}</textarea>
-  <div class="row"><span class="hint">${s.a&&s.a.trim()&&s.aSrc!=="auto"?"手寫建議，產生時不會覆蓋。":""}</span><span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} / ${MAXA} 字</span></div>`}
+  <div class="row"><span class="hint">${isHandAdvice(s)?"手寫建議，產生時不會覆蓋。":(s.a&&s.a.trim()?"程式產生的建議，可重新產生。":"")}</span>${gradeTagsOn(s).length&&!isHandAdvice(s)?'<button type="button" onclick="regenAdvice()">📈 重新產生建議（含成績句）</button>':""}<span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} / ${MAXA} 字</span></div>
+  <div id="gradeHintWrap">${renderGradeAdviceHintHTML(s)}</div>`}
 
-function updA(t){const s=st[cur];s.a=t.value;s.aSrc=t.value.trim()?"hand":undefined;const n=[...s.a].length;$("cna").textContent=n+" / "+MAXA+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");save()}
+function updA(t){const s=st[cur];s.a=t.value;s.aSrc=t.value.trim()?"hand":undefined;const n=[...s.a].length;$("cna").textContent=n+" / "+MAXA+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");const w=$("gradeHintWrap");if(w)w.innerHTML=renderGradeAdviceHintHTML(s);save()}
 function upd(t){const s=st[cur];s.c=t.value;const n=[...s.c].length;$("cn").textContent=n+" / "+MAX+" 字";$("cn").className="cnt "+(n>MAX?"bad":"");save();
   const done=st.filter(x=>x.c.trim()).length;$("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
   const has=!!s.c.trim(),btn=$("list").children[cur];
