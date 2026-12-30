@@ -112,14 +112,14 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績存這台裝置、不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。若已設定同步，匯入後會自動上傳成績趨勢；換裝置開頁會提示還原。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
       <p class="hint" id="gradeMsg" style="margin:4px 0 0"></p>
       <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd)">
-        <strong style="font-size:12px">☁️ 成績趨勢上雲（免密碼）</strong>
-        <p class="hint" style="margin:4px 0">先在下方「備份與跨裝置同步」進階區填好 Firebase 網址與同步識別碼，匯入後自動上傳成績趨勢，也可手動上傳／下載還原，不用密碼。⚠ 連結與識別碼不要公開分享，知道的人可能讀到資料。備份匯出不含成績。</p>
+        <strong style="font-size:12px">☁️ 成績趨勢雲端同步（已自動開啟）</strong>
+        <p class="hint" style="margin:4px 0">不用填識別碼或 Firebase 網址，匯入後自動上傳、換裝置開頁自動還原；也可手動上傳／下載還原。⚠ 資料未加密，請勿公開分享本頁連結。備份匯出不含成績。想改用自己的同步路徑，可到下方進階區自訂。</p>
         <div class="row" style="margin-top:4px"><button onclick="uploadGradesCloud()">☁️ 上傳成績趨勢</button><button onclick="downloadGradesCloud()">⬇️ 下載還原成績趨勢</button></div>
         <p class="hint" id="gradeCloudMsg" style="margin:4px 0 0"></p>
       </div>
@@ -138,12 +138,13 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
           💡 <strong>換電腦交接提醒：</strong>離開前請按「下載備份」（存成 <code>.json</code> 檔）傳至 Line 或雲端硬碟；在另一台電腦開啟本新版網頁後按「匯入備份」，即可完整還原名單、互評卡與評語進度（將覆蓋該電腦舊紀錄）。
         </p>
         <details style="margin-top:6px">
-          <summary style="font-size:12px;color:var(--mu)">進階：設定 Firebase 即時資料庫同步</summary><p class="hint">⚠ 同步資料含學生姓名與評語，未加密；識別碼請用難猜的一串字，知道識別碼的人可能讀到資料。</p>
-          <label style="font-size:12px;display:block;margin-top:4px">Firebase Realtime Database URL</label>
-          <input type="text" id="firebaseURL" placeholder="https://xxxx-default-rtdb.firebaseio.com" style="width:100%">
-          <label style="font-size:12px">同步識別碼（自訂）</label>
-          <input type="text" id="syncKey" placeholder="請用難猜的識別碼，勿用班級名" style="width:100%">
+          <summary style="font-size:12px;color:var(--mu)">進階：自訂同步路徑（不填就用預設）</summary><p class="hint">☁️ 預設雲端同步已自動開啟，一般不用填這裡。已填自訂者會繼續用自訂路徑，不會被預設覆蓋；兩欄都清空按儲存，即回到預設。⚠ 同步資料含學生姓名與評語，未加密，請勿公開分享本頁連結；自訂識別碼請用難猜的一串字。</p>
+          <label style="font-size:12px;display:block;margin-top:4px">Firebase Realtime Database URL（自訂，可留空）</label>
+          <input type="text" id="firebaseURL" placeholder="留空＝使用預設同步" style="width:100%">
+          <label style="font-size:12px">同步識別碼（自訂，可留空）</label>
+          <input type="text" id="syncKey" placeholder="留空＝使用預設同步" style="width:100%">
           <div class="row"><button onclick="saveSyncSettings()">儲存設定</button><button onclick="syncPull()">下載名單評語</button><button onclick="syncPush()">上傳名單評語</button></div>
+          <p class="hint" id="syncModeMsg" style="margin:4px 0 0"></p>
         </details>
       </details>
     </div>
@@ -1043,8 +1044,8 @@ function gradeMsgUI(){
       pill.textContent=t;pill.classList.add("ok");
     }else{pill.textContent="尚未匯入成績";pill.classList.remove("ok")}
   }
-  if(m&&has){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），存本機，可一鍵上雲。"}
-  else if(m&&!has)m.textContent="";
+  if(m&&has){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），雲端同步已自動開啟。"}
+  else if(m&&!has)m.textContent="☁️ 雲端同步已自動開啟，匯入後自動上傳，換裝置開頁自動還原。";
 }
 
 /* --- 最小 XLSX 解析（ZIP + XML，瀏覽器本機，不上傳）--- */
@@ -1177,11 +1178,9 @@ async function importGrades(){
       const matched=st.filter(s=>gradeFor(s)).length;
       gradeMsgUI();render(true);
       const baseMsg="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。";
-      if(getSyncSettings()){
-        if(m)m.textContent=baseMsg+"正在自動上傳成績趨勢…";
-        const ok=await uploadGradesCloud(true);
-        if(m)m.textContent=baseMsg+(ok?"☁️ 已自動上傳成績趨勢 "+fmtHM(gradeData.cloudAt)+"。":"⚠ 自動上傳失敗，成績已存本機，請按下方「上傳成績趨勢」重試。");
-      }else if(m)m.textContent=baseMsg+"已存本機；尚未設定同步，要上雲請先填下方同步設定再按「上傳成績趨勢」。";
+      if(m)m.textContent=baseMsg+"正在自動上傳成績趨勢…";
+      const ok=await uploadGradesCloud(true);
+      if(m)m.textContent=baseMsg+(ok?"☁️ 已自動上傳成績趨勢 "+fmtHM(gradeData.cloudAt)+"，換裝置開頁會自動還原。":"⚠ 自動上傳失敗，成績已存本機，請按下方「上傳成績趨勢」重試。");
     }catch(e){if(m)m.textContent="匯入失敗："+(e.message||"檔案格式不正確");alert("成績匯入失敗："+(e.message||"檔案格式不正確"))}
   };
   f.click();
@@ -1595,25 +1594,25 @@ function normGradeData(data){
 async function uploadGradesCloud(auto){
  try{
   if(!gradeData||!gradeData.bySeat||!Object.keys(gradeData.bySeat).length){if(!auto)alert("還沒有成績趨勢可上傳，請先匯入成績 Excel。");return false}
-  const cfg=getSyncSettings();if(!cfg){if(!auto)alert("請先在下方「備份與跨裝置同步」進階區填寫並儲存 Firebase 網址與同步識別碼。");return false}
+  const cfg=getSyncSettings();
   if(!auto&&!confirm("將成績趨勢上傳雲端？會覆蓋雲端舊資料（包含舊版加密資料）。"))return false;
   gradeCloudMsg("上傳中…");
   const rec={v:2,updatedAt:new Date().toISOString(),data:gradeData};
   const r=await fetch(gradeCloudPath(cfg),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
   if(!r.ok)throw new Error("http "+r.status);
   gradeData.cloudAt=new Date().toISOString();saveGrades();gradeMsgUI();
-  gradeCloudMsg("✓ 已上傳成績趨勢 "+new Date().toLocaleString("zh-TW",{hour12:false})+"，換裝置開頁會提示還原。");
+  gradeCloudMsg("✓ 已上傳成績趨勢 "+new Date().toLocaleString("zh-TW",{hour12:false})+"，換裝置開頁會自動還原。");
   return true;
  }catch(e){gradeCloudMsg("⚠ 上傳成績趨勢失敗，請確認網路與資料庫權限，本機成績未受影響。");return false}
 }
 async function downloadGradesCloud(){
  try{
-  const cfg=getSyncSettings();if(!cfg){alert("請先在下方「備份與跨裝置同步」進階區填寫並儲存 Firebase 網址與同步識別碼。");return}
+  const cfg=getSyncSettings();
   gradeCloudMsg("下載中…");
   const r=await fetch(gradeCloudPath(cfg));
   if(!r.ok)throw new Error("http "+r.status);
   const rec=await r.json();
-  if(!rec){gradeCloudMsg("雲端還沒有成績趨勢，請先在原裝置按「上傳成績趨勢」。");return}
+  if(!rec){gradeCloudMsg("雲端還沒有成績趨勢，請先在原裝置匯入成績（會自動上傳）。");return}
   if(rec.ct||rec.salt||rec.iv){gradeCloudMsg("⚠ 雲端是舊版加密資料，需要密碼才能解開；請在原裝置重新匯入後按「上傳成績趨勢」覆蓋，本機成績未被覆蓋。");return}
   const data=normGradeData(rec.data||rec);
   if(!data){gradeCloudMsg("⚠ 雲端成績格式不正確，未覆蓋本機成績。");return}
@@ -1627,6 +1626,13 @@ async function downloadGradesCloud(){
  }catch(e){gradeCloudMsg("⚠ 下載失敗，請確認網路與資料庫權限，本機成績未受影響。")}
 }
 const SYNC_SETTINGS_KEY="cm1_sync_settings";
+/* 預設雲端同步：不用填識別碼/Firebase 網址，直接用既有 Firebase 預設路徑。
+   已填自訂設定者優先用自訂，永遠不被預設覆蓋；進階區兩欄清空儲存即回到預設。
+   注意：資料未加密，預設路徑寫在頁面程式裡，請勿公開分享本頁連結。 */
+const DEFAULT_SYNC={url:"https://tsl-learning-5681f-default-rtdb.asia-southeast1.firebasedatabase.app",key:"cm1-teacher-comments-sync"};
+function getCustomSyncSettings(){try{const c=JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY)||"null");if(c&&c.url&&c.key)return{url:String(c.url).replace(/\/+$/,""),key:String(c.key)};return null}catch(e){return null}}
+function getSyncSettings(){return getCustomSyncSettings()||{...DEFAULT_SYNC,isDefault:true}}
+function syncModeUI(){const m=$("syncModeMsg");if(!m)return;const c=getCustomSyncSettings();m.textContent=c?"目前使用自訂同步路徑（不會被預設覆蓋）。若其他裝置要用預設同步，請兩欄清空儲存回預設，再重新匯入成績一次。":"☁️ 目前使用預設雲端同步，已自動開啟，不用填任何設定。"}
 function backupJSON(){
  const payload={version:1,exportedAt:new Date().toISOString(),st,cur,tone,cl};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
@@ -1645,40 +1651,45 @@ function restoreJSON(){
 }
 function saveSyncSettings(){
  const url=$("firebaseURL").value.trim().replace(/\/+$/,""),key=$("syncKey").value.trim();
- if(!url||!key){alert("請填寫資料庫網址與同步識別碼。");return}
- localStorage.setItem(SYNC_SETTINGS_KEY,JSON.stringify({url,key}));
- alert("同步設定已儲存於此裝置。");
+ if(!url&&!key){try{localStorage.removeItem(SYNC_SETTINGS_KEY)}catch(e){}syncModeUI();alert("已回到預設雲端同步，不用填任何設定。");return}
+ if(!url||!key){alert("自訂同步請兩欄都填；想用預設同步，兩欄都清空再按儲存。");return}
+ try{localStorage.setItem(SYNC_SETTINGS_KEY,JSON.stringify({url,key}))}catch(e){alert("儲存失敗，本機儲存空間不足。");return}
+ syncModeUI();
+ alert("自訂同步設定已儲存於此裝置。");
 }
-function getSyncSettings(){try{return JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY)||"null")}catch(e){return null}}
 async function syncPush(){
- const cfg=getSyncSettings();if(!cfg){alert("請先設定並儲存同步設定。");return}
- if(!confirm("將名單與評語上傳至雲端並覆蓋該同步識別碼下的名單評語？（不含成績趨勢）"))return;
+ const cfg=getSyncSettings();
+ if(!confirm("將名單與評語上傳至雲端並覆蓋雲端舊名單評語？（不含成績趨勢）"))return;
  try{const payload={st,cur,tone,cl,updatedAt:new Date().toISOString()};
  const r=await fetch(cfg.url+"/"+encodeURIComponent(cfg.key)+".json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
- if(!r.ok)throw new Error();alert("名單評語上傳完成。其他裝置可用相同設定下載名單評語。");
- }catch(e){alert("名單評語上傳失敗，請確認資料庫網址、網路及資料庫權限。")}
+ if(!r.ok)throw new Error();alert("名單評語上傳完成。其他裝置開本頁按「下載名單評語」即可。");
+ }catch(e){alert("名單評語上傳失敗，請確認網路後再試。")}
 }
 async function syncPull(){
- const cfg=getSyncSettings();if(!cfg){alert("請先設定並儲存同步設定。");return}
+ const cfg=getSyncSettings();
  if(!confirm("下載名單評語會取代此裝置目前名單與評語，建議先下載備份。確定下載？"))return;
  try{const r=await fetch(cfg.url+"/"+encodeURIComponent(cfg.key)+".json");
  if(!r.ok)throw new Error();const d=await r.json();if(!d||!Array.isArray(d.st))throw new Error();
  normState(d);note="";save();render();alert("名單評語下載完成，共 "+st.length+" 位。");
- }catch(e){alert("下載失敗：資料不存在、網址錯誤或資料庫權限不允許。")}
+ }catch(e){alert("下載失敗：雲端還沒有名單評語，或網路不通。")}
 }
-(function loadSyncSettingsUI(){const cfg=getSyncSettings();if(cfg){const u=$("firebaseURL"),k=$("syncKey");if(u)u.value=cfg.url;if(k)k.value=cfg.key}})();
-(async function promptGradeRestoreOnOpen(){
+(function loadSyncSettingsUI(){const c=getCustomSyncSettings();if(c){const u=$("firebaseURL"),k=$("syncKey");if(u)u.value=c.url;if(k)k.value=c.key}syncModeUI()})();
+(async function autoRestoreGradesOnOpen(){
   try{
+    /* 開頁自動還原：本機已有成績就不動，避免覆蓋這台裝置較新的匯入 */
     if(gradeData&&gradeData.bySeat&&Object.keys(gradeData.bySeat).length)return;
-    const cfg=getSyncSettings();if(!cfg)return;
+    const cfg=getSyncSettings();
     const r=await fetch(gradeCloudPath(cfg));if(!r.ok)return;
     const rec=await r.json();if(!rec)return;
     const det=$("gradeImp");if(det)det.open=true;
-    if(rec.ct||rec.salt||rec.iv){gradeCloudMsg("⚠ 雲端是舊版加密成績資料，請在原裝置重新匯入並上傳成績趨勢。");return}
+    if(rec.ct||rec.salt||rec.iv){gradeCloudMsg("⚠ 雲端是舊版加密成績資料，請在原裝置重新匯入成績（會自動上傳覆蓋）。");return}
     const data=normGradeData(rec.data||rec);if(!data)return;
-    const n=Object.keys(data.bySeat).length;
-    gradeCloudMsg("☁️ 雲端有 "+n+" 人成績趨勢，可按「下載還原成績趨勢」。");
-    if(confirm("雲端有 "+n+" 人成績趨勢，是否還原到這台裝置？"))await downloadGradesCloud();
+    gradeData=data;
+    gradeData.restoredAt=new Date().toISOString();
+    if(rec.updatedAt)gradeData.cloudAt=rec.updatedAt;
+    if(!saveGrades()){gradeCloudMsg("⚠ 本機儲存空間不足，自動還原未完成。");return}
+    gradeMsgUI();render(true);
+    gradeCloudMsg("☁️ 已自動還原雲端 "+Object.keys(data.bySeat).length+" 人成績趨勢 "+new Date().toLocaleString("zh-TW",{hour12:false}));
   }catch(e){}
 })();
 </script>
