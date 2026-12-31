@@ -65,6 +65,11 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
 .qualCard ul{margin:0;padding-left:16px}
 .qualCard li{margin-bottom:4px}
 .miniBtn{font-size:11px;padding:3px 8px;border-radius:6px;margin-top:4px;background:var(--acs);color:var(--ac);border-color:var(--ac)}
+.miniBtn.cancel{background:#fff1f2;color:#b42318;border-color:#fda4af}
+.adoptedTag{display:inline-block;font-size:11px;font-weight:700;color:var(--ac);margin-top:4px;margin-right:6px}
+.confirmBar{margin-top:18px;padding-top:14px;border-top:1px dashed var(--bd);display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap}
+.confirmBar button{min-height:42px;padding:8px 24px;font-size:15px}
+@media(max-width:640px){.confirmBar button{flex:1}}
 
 @media(max-width:760px){
   html,body{width:100%;max-width:100%;overflow-x:hidden}
@@ -555,7 +560,8 @@ let st=[],cur=null,tone="warm",cl="given";
 let lastPersistedRaw=null,lastSaveOk=true,persistedByIdx=new Map(),renderedFor=null;
 function arrOf(v){if(Array.isArray(v))return v.filter(x=>typeof x==="string");if(v&&typeof v==="object")return Object.keys(v).filter(k=>/^\d+$/.test(k)).sort((a,b)=>a-b).map(k=>v[k]).filter(x=>typeof x==="string");return[]}
 function studentKey(s){return String((s&&s.no)||"")+"\u0001"+String((s&&s.name)||"")}
-function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:arrOf(x.s),w:arrOf(x.w),k:arrOf(x.k),e:arrOf(x.e),ev:String(x.ev||""),prev:String(x.prev||"").slice(0,600),c:String(x.c||""),a:String(x.a||""),...(x.cSrc==="auto"||x.cSrc==="hand"?{cSrc:x.cSrc}:{}),...(x.ok?{ok:true}:{}),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
+function normAdopt(x){if(!x||typeof x!=="object")return undefined;const ri=Number(x.ri);if(!Number.isInteger(ri)||ri<0)return undefined;return{ri,prevA:String(x.prevA||"").slice(0,80),...(x.prevASrc==="auto"||x.prevASrc==="hand"?{prevASrc:x.prevASrc}:{}),text:String(x.text||"").slice(0,80)}}
+function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:arrOf(x.s),w:arrOf(x.w),k:arrOf(x.k),e:arrOf(x.e),ev:String(x.ev||""),prev:String(x.prev||"").slice(0,600),c:String(x.c||""),a:String(x.a||""),...(x.cSrc==="auto"||x.cSrc==="hand"?{cSrc:x.cSrc}:{}),...(x.ok?{ok:true}:{}),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(normAdopt(x.adopt)?{adopt:normAdopt(x.adopt)}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
 function snapshotPersisted(raw){persistedByIdx=new Map();try{const d=JSON.parse(raw||"null");normStudents(d&&d.st).forEach((x,i)=>persistedByIdx.set(i+"\u0001"+studentKey(x),{c:x.c,a:x.a}))}catch(e){}}
 function studentMark(s,i){
   const c=String(s.c||"").trim(),a=String(s.a||"").trim();
@@ -676,7 +682,8 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
       a: existing ? (existing.a || "") : "",
       ...(existing && (existing.cSrc === "auto" || existing.cSrc === "hand") ? {cSrc: existing.cSrc} : {}),
       ...(existing && existing.ok ? {ok: true} : {}),
-      ...(existing && (existing.aSrc === "auto" || existing.aSrc === "hand") ? {aSrc: existing.aSrc} : {})
+      ...(existing && (existing.aSrc === "auto" || existing.aSrc === "hand") ? {aSrc: existing.aSrc} : {}),
+      ...(existing && normAdopt(existing.adopt) ? {adopt: normAdopt(existing.adopt)} : {})
     };
 
     applyPeerDataToStudent(studentObj, rec, true);
@@ -917,23 +924,85 @@ async function fetchFromPeerCloud() {
   }
 }
 
-function adoptSuggestionFromPeer(rawText) {
+/* 溫柔提醒/自我約定帶入：融入改寫成導師建議，不照抄留言原文。
+   依內容主題換成老師口吻的下一步；已有建議時把兩邊核心合併（≤30字），
+   並記下帶入前的建議，按「取消帶入」可完整還原。 */
+const ADOPT_THEMES=[
+ [/壓力|放鬆|休息|眺望|閉眼|眼睛|喘口氣|別太累|放過自己/,["放慢節奏、適時休息，學習會更穩","不用逼太緊，留一點休息時間","先照顧好自己，狀態穩了再往前"]],
+ [/優點|長處|保持.*好|繼續保持|做得很好|已經很好/,["保持自己的長處，穩穩往前走","把好習慣留下來，慢慢再進步"]],
+ [/課業|成績|讀書|學習|功課|考試|分數/,["課業再往前一步，每天累積一點","讀書節奏穩下來，慢慢會跟上"]],
+ [/專注|分心|注意力|放空|上課.*聊/,["上課專注再拉長一點，會更跟得上","先把注意力收回來，慢慢就穩了"]],
+ [/作業|繳交|缺交|遲交/,["作業提早一點完成，會越來越從容","先把作業準時交齊，節奏就穩了"]],
+ [/拖延|時間管理|遲到|作息|熬夜|睡眠|早睡/,["作息先穩下來，做事會更有效率","先完成最重要的一件，節奏慢慢穩"]],
+ [/手機|遊戲|3C|沉迷|手遊/,["替手機訂休息時間，專注慢慢回來","遊戲時間收一點，精神會更好"]],
+ [/情緒|衝突|吵架|生氣|焦慮|緊張/,["情緒先穩下來，事情會比較好處理","先想一想再說，相處會更順"]],
+ [/發言|害羞|內向|不敢|自信|表達|開口/,["慢慢多分享想法，會越來越有自信","勇敢開口一次，信心就多一點"]],
+ [/合作|同組|團隊|分工|幫助|幫忙|熱心/,["和同學分工合作，事情會更順利","繼續互相幫忙，團隊氣氛會更好"]],
+ [/粗心|檢查|錯題|訂正|基礎/,["寫完多檢查一次，努力會完整呈現","錯題一題一題弄懂，基礎慢慢穩"]],
+ [/整潔|整理|書包|忘帶|弄丟|自理/,["睡前檢查書包，早上會越來越從容","東西先歸位，忘帶的次數會變少"]],
+ [/運動|健康|體力|體育|跑步/,["保持運動習慣，精神和體力都會更好","多動一動，學習狀態也會跟著好"]],
+ [/目標|約定|挑戰|跨出|突破|進步|努力|堅持|試著|調整|展現|想法/,["給自己一個小目標，慢慢往前跨","一步一步來，進步會看得見"]],
+ [/禮貌|說話|插嘴|玩笑|人際|相處|朋友/,["說話再溫和一點，相處會更融洽","先聽完再回應，人際會更順"]],
+ [/責任|負責|交代|幹部|服務/,["交代的事確實完成，會更讓人放心","把份內的事做好，慢慢建立信任"]]
+];
+function rewritePeerReminder(rawText){
+  const clean=String(rawText||"").replace(/^【[^】]+】/,"").trim();
+  const hits=[];
+  for(const[re,opts]of ADOPT_THEMES){
+    if(re.test(clean)){
+      /* 依內容固定挑一句，同一則留言每次改寫相同、全班不全都同一句 */
+      let h=0;for(const ch of clean)h=(h*31+ch.codePointAt(0))>>>0;
+      hits.push(opts[h%opts.length]);
+      if(hits.length>=2)break;
+    }
+  }
+  let out;
+  if(hits.length>=2){
+    const a=hits[0].split("，")[0],b=hits[1].split("，")[0];
+    out=a+"，"+b+"。";
+    if([...out].length>MAXA)out=hits[0]+"。";
+  }else if(hits.length===1){
+    out=hits[0]+"。";
+  }else{
+    /* 沒對到主題：抽核心詞換句型，仍不照抄整句 */
+    const core=clean.replace(/^(你其實|謝謝你|你已經|很喜歡|這學期我|給下學期的自己|我想|我希望|希望|期待|下學期)/g,"")
+      .replace(/(就好|就好了|喔|哦|啊|呀|啦)[！!。．\s]*$/,"").trim();
+    const frag=core.split(/[，,；;。！!]/).map(x=>x.trim()).filter(x=>[...x].length>=4).sort((a,b)=>[...b].length-[...a].length)[0]||"";
+    out=frag?("慢慢"+frag.replace(/^(可以|能夠|能|要|會)/,"").slice(0,12)+"，一步一步來。"):"保持這個節奏，慢慢往前走。";
+  }
+  if([...out].length>MAXA)out=[...out].slice(0,MAXA-1).join("")+"。";
+  return out;
+}
+function mergeAdoptedAdvice(current,rewritten){
+  const cur=String(current||"").trim().replace(/[。！!]+$/,"");
+  if(!cur)return rewritten;
+  const rw=rewritten.replace(/[。！!]+$/,"");
+  if(cur.includes(rw.split("，")[0])||rw.includes(cur.split("，")[0]))return cur+"。";
+  const merged=cur.split("，")[0]+"，"+rw.split("，")[0]+"。";
+  return [...merged].length<=MAXA?merged:rewritten;
+}
+function adoptSuggestionFromPeer(rawText,ri) {
   flushEditor();
   const s = st[cur];
   if (!s) return;
-  let clean = rawText
-    .replace(/^【[^】]+】/, "")
-    .replace(/^(你其實很有想法，如果下學期可以|謝謝你這學期的真誠與幫忙，下學期試著|你已經做得很好了，別給自己太大壓力，偶爾可以|很喜歡跟你同組合作，期待下學期看到你更展現|這學期我已經很努力了，下學期我想試著調整|給下學期的自己一個小約定：)/, "")
-    .replace(/[！!。．\s]+$/g, "")
-    .trim();
-
-  if ([...clean].length > MAXA) {
-    clean = [...clean].slice(0, MAXA - 1).join("") + "。";
-  } else if (clean && !/[。！]$/.test(clean)) {
-    clean += "。";
-  }
-  s.a = clean;
-  s.aSrc = "hand";
+  const rewritten=rewritePeerReminder(rawText);
+  const merged=mergeAdoptedAdvice(s.a,rewritten);
+  s.adopt={ri:Number.isInteger(ri)?ri:0,prevA:String(s.a||""),...(s.aSrc?{prevASrc:s.aSrc}:{}),text:merged};
+  s.a=merged;
+  s.aSrc="hand";
+  note="已把提醒融入改寫進導師建議（不是照抄原文），可按「取消帶入」還原。";
+  save();
+  render(true);
+}
+function cancelAdoptSuggestion(){
+  flushEditor();
+  const s=st[cur];
+  if(!s||!s.adopt)return;
+  if(String(s.a||"")!==s.adopt.text&&!window.confirm("建議欄在帶入後有再修改，取消帶入會還原成帶入前的內容，確定？"))return;
+  s.a=s.adopt.prevA||"";
+  s.aSrc=s.adopt.prevASrc;
+  s.adopt=undefined;
+  note="已取消帶入，導師建議還原成帶入前的內容。";
   save();
   render(true);
 }
@@ -1497,7 +1566,7 @@ function regenAdvice(){
   const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n")+"\n"+(s.a||"");
   const ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText);
   if(!ba){alert("這位學生目前沒有成績趨勢句可產生，請先匯入成績或勾選趨勢標籤。");return}
-  s.a=ba;s.aSrc="auto";
+  s.a=ba;s.aSrc="auto";s.adopt=undefined;
   note="導師建議已重新產生，含成績趨勢句（"+[...ba].length+" 字）。";
   save();render(true);
 }
@@ -1999,7 +2068,7 @@ function gen(silent){
   if(keepAdvice){
     note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
-    s.a=ba;s.aSrc="auto";
+    s.a=ba;s.aSrc="auto";s.adopt=undefined;
     note=(alertFrags.length?"25分以下／多科不及格已在評語與建議直接提醒。":"")+(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
   }
   if(!silent){save();render(true)}
@@ -2024,9 +2093,12 @@ function renderPeerReferenceHTML(s) {
   }).join("");
 
   const hlList = (pd.highlights || []).map(txt => `<li>${esc(txt)}</li>`).join("") || "<li>尚無同儕閃光點留言</li>";
-  const remList = (pd.reminders || []).map((txt, ri) =>
-    `<li>${esc(txt)}<br><button type="button" class="miniBtn" onclick="adoptSuggestionFromPeer(st[cur].peerData.reminders[${ri}])">↳ 濃縮帶入導師建議</button></li>`
-  ).join("") || "<li>尚無溫柔提醒或自我約定留言</li>";
+  const remList = (pd.reminders || []).map((txt, ri) => {
+    const adopted=s.adopt&&s.adopt.ri===ri;
+    return `<li>${esc(txt)}<br>${adopted
+      ? `<span class="adoptedTag">✓ 已融入導師建議</span><button type="button" class="miniBtn cancel" onclick="cancelAdoptSuggestion()">取消帶入</button>`
+      : `<button type="button" class="miniBtn" onclick="adoptSuggestionFromPeer(st[cur].peerData.reminders[${ri}],${ri})">↳ 融入改寫進導師建議</button>`}</li>`;
+  }).join("") || "<li>尚無溫柔提醒或自我約定留言</li>";
 
   return `
     <div class="peerBox">
@@ -2042,7 +2114,7 @@ function renderPeerReferenceHTML(s) {
           <ul>${hlList}</ul>
         </div>
         <div class="qualCard rem">
-          <h5>🧭 溫柔提醒與自我約定（點擊可帶入建議）</h5>
+          <h5>🧭 溫柔提醒與自我約定（融入改寫進建議，不照抄）</h5>
           <ul>${remList}</ul>
         </div>
       </div>
@@ -2070,8 +2142,7 @@ function render(keep){
   if(cur==null||!st[cur]){renderedFor=null;ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length,mark=marks[cur];
   renderedFor=studentKey(s);
-  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b><span class="curMark ${mark.cls}" id="curMark">${mark.curLabel}</span>${mark.draft?'<button type="button" class="p" onclick="confirmDraft()">✓ 確認存檔</button>':""}
-  <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b><span class="curMark ${mark.cls}" id="curMark">${mark.curLabel}</span><span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}${renderPrevHTML(s)}
   <h3>✨ 優點與表現</h3>${renderEventsHTML(s)}${grp("",SC,"s","s").replace("<h3></h3>","")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
   <div class="row"><label>語氣 <select onchange="flushEditor();tone=this.value;save()"><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="lively" ${tone=="lively"?"selected":""}>簡潔流暢</option><option value="formal" ${tone=="formal"?"selected":""}>正式肯定</option></select></label>
@@ -2083,7 +2154,8 @@ function render(keep){
   <h3>導師具體建議（最多 30 字）</h3>
   <textarea id="ca" style="min-height:70px" oninput="updA(this)" onchange="updA(this)" onblur="updA(this)" oncompositionend="updA(this)" placeholder="按「產生評語」會自動填入成績趨勢（30 字內）；也可手寫，手寫後不會被覆蓋。">${esc(s.a||"")}</textarea>
   <div class="row"><span class="hint">${isHandAdvice(s)?"手寫建議，產生時不會覆蓋。":(s.a&&s.a.trim()?"程式產生的建議，可重新產生。":"")}</span>${gradeTagsOn(s).length&&!isHandAdvice(s)?'<button type="button" onclick="regenAdvice()">📈 重新產生建議（含成績句）</button>':""}<span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} / ${MAXA} 字</span></div>
-  <div id="gradeHintWrap">${renderGradeAdviceHintHTML(s)}</div>`}
+  <div id="gradeHintWrap">${renderGradeAdviceHintHTML(s)}</div>
+  ${mark.draft?'<div class="confirmBar"><span class="curMark draft">初稿，未確認</span><button type="button" class="p" onclick="confirmDraft()">✓ 確認存檔</button></div>':""}`}
 
 function updA(t){const s=st[cur];if(!s)return;const changed=applyAdviceEdit(s,t.value);const n=[...s.a].length;const cna=$("cna");if(cna){cna.textContent=n+" / "+MAXA+" 字";cna.className="cnt "+(n>MAXA?"bad":"")}const w=$("gradeHintWrap");if(w)w.innerHTML=renderGradeAdviceHintHTML(s);if(changed){save();refreshMarks()}}
 function upd(t){const s=st[cur];if(!s)return;const changed=applyCommentEdit(s,t.value);const n=[...s.c].length;const cn=$("cn");if(cn){cn.textContent=n+" / "+MAX+" 字";cn.className="cnt "+(n>MAX?"bad":"")}if(changed){save();refreshMarks()}}
