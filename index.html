@@ -33,8 +33,8 @@ button:hover{filter:brightness(.96)}
 .st .no{color:var(--mu);width:24px;font-size:12px}
 .st .badge{font-size:10px;padding:1px 6px;border-radius:6px;background:var(--bls);color:var(--bl);font-weight:600}
 .st .dot{margin-left:auto;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;background:#eef1f4;color:#778;white-space:nowrap}
-.st.done .dot{background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2}
-.curMark{font-size:12px;font-weight:700;padding:3px 11px;border-radius:99px;background:#eef1f4;color:#778}.curMark.done{background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2}
+.st.done .dot{background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2}.st.draft .dot{background:#fff4d6;color:#8a6100;border:1px solid #ecd28a}.st.bad .dot{background:#fde8e8;color:#a11;border:1px solid #f3b8b8}
+.curMark{font-size:12px;font-weight:700;padding:3px 11px;border-radius:99px;background:#eef1f4;color:#778}.curMark.done{background:#e1f1e9;color:#1e6b4a;border:1px solid #bfe3d2}.curMark.draft{background:#fff4d6;color:#8a6100;border:1px solid #ecd28a}.curMark.bad{background:#fde8e8;color:#a11;border:1px solid #f3b8b8}
 h3{font-size:14px;margin:14px 0 6px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{border-radius:99px;padding:3px 12px;font-size:13px}
@@ -78,7 +78,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
 <body><div style="padding:8px 12px 0"><a href="https://tinas42527-wq.github.io/2026-12-28class-portal/" style="display:inline-block;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.85);border:1px solid #cbd5e1;color:#334155;font-size:13px;font-weight:600;text-decoration:none">←回班級小幫手</a></div>
 <header>
   <h1>📝 學期末學生評語小幫手（互評整合版）</h1>
-  <div class="prog"><span class="savePill" id="savePill">✓ 已儲存</span><span id="pt">0 / 0 完成</span><div class="bar"><i id="pb"></i></div></div>
+  <div class="prog"><span class="savePill" id="savePill">本機存檔</span><span id="pt">0 / 0 完成</span><div class="bar"><i id="pb"></i></div></div>
 </header>
 <main>
   <aside class="card">
@@ -549,10 +549,40 @@ const KC=mk(K,{"學習方法":"設定目標 訂定計畫 做好預習 訂正檢�
 
 const DL=new Set([...SC.filter(c=>["品德態度","人際合作","服務領導","才藝與生活"].includes(c[0])),...WC.filter(c=>["課堂表現","出席與生活","情緒與心態","人際互動"].includes(c[0]))].flatMap(c=>c[1]));
 let st=[],cur=null,tone="warm",cl="given";
-function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:Array.isArray(x.s)?x.s:[],w:Array.isArray(x.w)?x.w:[],k:Array.isArray(x.k)?x.k:[],e:Array.isArray(x.e)?x.e.filter(v=>typeof v==="string"):[],ev:String(x.ev||""),prev:String(x.prev||"").slice(0,600),c:String(x.c||""),a:String(x.a||""),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
-function normState(d){st=normStudents(d&&d.st);cur=(Number.isInteger(d&&d.cur)&&d.cur>=0&&d.cur<st.length)?d.cur:(st.length?0:null);tone=({gentle:"warm",cheer:"warm",humor:"lively"})[d&&d.tone]||(d&&d.tone)||"warm";cl=(d&&d.cl)||"given"}
-try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d)normState(d)}catch(e){}
-function save(){const pill=document.getElementById("savePill");try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}));if(pill){pill.textContent="✓ 已儲存 "+new Date().toLocaleTimeString("zh-TW",{hour12:false});pill.classList.remove("bad")}return true}catch(e){if(pill){pill.textContent="⚠ 儲存失敗，請下載備份";pill.classList.add("bad")}return false}}
+/* 存檔標記以「真的寫進 localStorage 的內容」為準，不以畫面上有字為準：
+   程式產生的評語是「初稿」未確認；手寫/改過/按確認才算「✓ 已存」；
+   只寫建議顯示「建議已存」；寫入失敗或另一分頁已更新顯示「⚠ 未存」。 */
+let lastPersistedRaw=null,lastSaveOk=true,persistedByIdx=new Map(),renderedFor=null;
+function arrOf(v){if(Array.isArray(v))return v.filter(x=>typeof x==="string");if(v&&typeof v==="object")return Object.keys(v).filter(k=>/^\d+$/.test(k)).sort((a,b)=>a-b).map(k=>v[k]).filter(x=>typeof x==="string");return[]}
+function studentKey(s){return String((s&&s.no)||"")+"\u0001"+String((s&&s.name)||"")}
+function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:arrOf(x.s),w:arrOf(x.w),k:arrOf(x.k),e:arrOf(x.e),ev:String(x.ev||""),prev:String(x.prev||"").slice(0,600),c:String(x.c||""),a:String(x.a||""),...(x.cSrc==="auto"||x.cSrc==="hand"?{cSrc:x.cSrc}:{}),...(x.ok?{ok:true}:{}),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
+function snapshotPersisted(raw){persistedByIdx=new Map();try{const d=JSON.parse(raw||"null");normStudents(d&&d.st).forEach((x,i)=>persistedByIdx.set(i+"\u0001"+studentKey(x),{c:x.c,a:x.a}))}catch(e){}}
+function studentMark(s,i){
+  const c=String(s.c||"").trim(),a=String(s.a||"").trim();
+  if(!c&&!a)return{label:"未寫",curLabel:"未寫",cls:"",done:false,draft:false};
+  const p=persistedByIdx.get(i+"\u0001"+studentKey(s));
+  const persisted=lastSaveOk&&!!p&&p.c===String(s.c||"")&&p.a===String(s.a||"");
+  if(!persisted)return{label:"⚠ 未存",curLabel:"⚠ 未存，請下載備份",cls:"bad",done:false,draft:false};
+  if(c&&!s.ok&&(s.cSrc==="auto"||(!s.cSrc&&s.aSrc==="auto")))return{label:"初稿",curLabel:"初稿，未確認",cls:"draft",done:false,draft:true};
+  if(!c&&a)return{label:"建議已存",curLabel:"建議已存，評語未寫",cls:"done",done:false,draft:false};
+  return{label:"✓ 已存",curLabel:"✓ 已存，可再改",cls:"done",done:true,draft:false};
+}
+function applyCommentEdit(s,v){if(v===String(s.c||""))return false;s.c=v;if(v.trim()){s.cSrc="hand";s.ok=true}else{s.cSrc=undefined;s.ok=false}return true}
+function applyAdviceEdit(s,v){if(v===String(s.a||""))return false;s.a=v;s.aSrc=v.trim()?"hand":undefined;return true}
+function normState(d){renderedFor=null;st=normStudents(d&&d.st);cur=(Number.isInteger(d&&d.cur)&&d.cur>=0&&d.cur<st.length)?d.cur:(st.length?0:null);tone=({gentle:"warm",cheer:"warm",humor:"lively"})[d&&d.tone]||(d&&d.tone)||"warm";cl=(d&&d.cl)||"given"}
+try{lastPersistedRaw=localStorage.getItem("cm1");const d=JSON.parse(lastPersistedRaw||"null");if(d)normState(d);snapshotPersisted(lastPersistedRaw);const pill0=document.getElementById("savePill");if(pill0)pill0.textContent=lastPersistedRaw?"✓ 已儲存（本機）":"尚未儲存"}catch(e){lastSaveOk=false}
+function save(){const pill=document.getElementById("savePill");try{
+  const existing=localStorage.getItem("cm1");
+  if(existing!==lastPersistedRaw){lastSaveOk=false;if(pill){pill.textContent="⚠ 另一分頁有新存檔，未覆寫，請重新整理";pill.classList.add("bad")}if(typeof refreshMarks==="function")refreshMarks();return false}
+  const raw=JSON.stringify({st,cur,tone,cl});
+  localStorage.setItem("cm1",raw);
+  if(localStorage.getItem("cm1")!==raw)throw new Error("readback mismatch");
+  lastPersistedRaw=raw;lastSaveOk=true;snapshotPersisted(raw);
+  if(pill){pill.textContent="✓ 已儲存 "+new Date().toLocaleTimeString("zh-TW",{hour12:false});pill.classList.remove("bad")}
+  return true}catch(e){lastSaveOk=false;if(pill){pill.textContent="⚠ 儲存失敗，請下載備份";pill.classList.add("bad")}if(typeof refreshMarks==="function")refreshMarks();return false}}
+window.addEventListener("storage",e=>{if(e.key==="cm1"&&e.newValue!==lastPersistedRaw){lastSaveOk=false;const pill=document.getElementById("savePill");if(pill){pill.textContent="⚠ 另一分頁有新存檔，請重新整理";pill.classList.add("bad")}if(typeof refreshMarks==="function")refreshMarks()}});
+window.addEventListener("beforeunload",()=>{if(typeof flushEditor==="function")flushEditor()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&typeof flushEditor==="function")flushEditor()});
 const $=id=>document.getElementById(id);
 const pick=a=>a[1+Math.floor(Math.random()*(a.length-1))];
 
@@ -616,6 +646,7 @@ function applyPeerDataToStudent(studentObj, peerRecord, resetTags = false) {
 }
 
 function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
+  flushEditor();
   const prevCurStudent = (cur != null && st[cur]) ? st[cur] : null;
   const oldStudents = [...st];
 
@@ -624,11 +655,13 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
     const targetNo = idInfo.no || String(idx + 1);
     const targetName = idInfo.name;
 
-    const existing = oldStudents.find(x =>
-      (idInfo.no && String(Number(x.no)) === idInfo.no && x.name === targetName) ||
-      (x.name === targetName) ||
-      (`${x.no} ${x.name}` === idInfo.full)
-    );
+    /* 先認座號+姓名；只靠姓名時必須全班唯一，避免同名學生評語互相串位 */
+    let existing = oldStudents.find(x => idInfo.no && String(Number(x.no)) === idInfo.no && x.name === targetName);
+    if (!existing) {
+      const nameMatches = oldStudents.filter(x => x.name === targetName);
+      const recordNameCount = records.filter(r => parseStudentIdentity(r.studentName).name === targetName).length;
+      if (nameMatches.length === 1 && recordNameCount === 1) existing = nameMatches[0];
+    }
 
     const studentObj = {
       no: targetNo,
@@ -641,6 +674,8 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
       prev: existing ? (existing.prev || "") : "",
       c: existing ? (existing.c || "") : "",
       a: existing ? (existing.a || "") : "",
+      ...(existing && (existing.cSrc === "auto" || existing.cSrc === "hand") ? {cSrc: existing.cSrc} : {}),
+      ...(existing && existing.ok ? {ok: true} : {}),
       ...(existing && (existing.aSrc === "auto" || existing.aSrc === "hand") ? {aSrc: existing.aSrc} : {})
     };
 
@@ -648,6 +683,7 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
     return studentObj;
   });
 
+  renderedFor = null;
   st = alignedList;
 
   if (st.length > 0) {
@@ -882,6 +918,7 @@ async function fetchFromPeerCloud() {
 }
 
 function adoptSuggestionFromPeer(rawText) {
+  flushEditor();
   const s = st[cur];
   if (!s) return;
   let clean = rawText
@@ -902,6 +939,7 @@ function adoptSuggestionFromPeer(rawText) {
 }
 
 function batchGenerateAll() {
+  flushEditor();
   if (!st.length) { alert("請先匯入學生名單！"); return; }
   const prevCur = cur;
   let count = 0, dupCount = 0;
@@ -916,12 +954,13 @@ function batchGenerateAll() {
     }
   });
   cur = prevCur ?? 0;
-  save();
+  const okSave = save();
   render();
-  alert(`已為 ${count} 位尚未撰寫的學生自動產生評語與建議初稿！` + (dupCount ? ` 其中 ${dupCount} 位與全班有重複用詞，可逐一重按換說法。` : " 全班用詞已避開重複。"));
+  alert(okSave ? `已為 ${count} 位學生產生評語初稿（標記「初稿」，逐一確認或修改後才算已存）！` + (dupCount ? ` 其中 ${dupCount} 位與全班有重複用詞，可逐一重按換說法。` : " 全班用詞已避開重複。") : "⚠ 初稿已產生但本機儲存失敗，請先下載備份，不要關閉頁面。");
 }
 
 function importList(){
+  flushEditor();
   const ls=$("paste").value.split(/\n/).map(x=>x.trim()).filter(Boolean);let n=0;
   ls.forEach((l,i)=>{const p=l.split(/[\s,，\t]+/).filter(Boolean);let no,name;
     if(/^\d+$/.test(p[0])&&p[1]){no=String(Number(p[0]));name=p.slice(1).join("")}else{no=String(st.length+1);name=p.join("")}
@@ -931,7 +970,7 @@ function importList(){
 function demo(){$("paste").value="1 王小明\n2 李小華\n3 陳美玲\n4 林志偉\n5 張雅婷";importList()}
 function clearAll(){
   if(!window.confirm("確定要清空所有學生名單、互評資料與評語嗎？此操作無法復原。")) return;
-  st=[];cur=null;note="";$("paste").value="";$("imp").open=true;save();render();
+  renderedFor=null;st=[];cur=null;note="";$("paste").value="";$("imp").open=true;save();render();
   const b=$("clr");b.textContent="已清空";setTimeout(()=>{ if(b.isConnected) b.textContent="清空"; },1500);
 }
 
@@ -1069,7 +1108,7 @@ try{const _gd=JSON.parse(localStorage.getItem(GRADE_KEY)||"null");gradeData=_gd?
 function saveGrades(){try{if(gradeData)localStorage.setItem(GRADE_KEY,JSON.stringify(gradeData));else localStorage.removeItem(GRADE_KEY);return true}catch(e){return false}}
 function gradeFor(s){if(!gradeData||!gradeData.bySeat)return null;return gradeData.bySeat[String(Number(s.no))]||null}
 function gradeTagsOn(s){const g=gradeFor(s);if(!g)return[];const off=new Set(g.off||[]);return (g.tags||[]).filter(t=>!off.has(t.id))}
-function togGrade(id){const s=st[cur],g=gradeFor(s);if(!g)return;g.off=g.off||[];const i=g.off.indexOf(id);i<0?g.off.push(id):g.off.splice(i,1);saveGrades();render(true)}
+function togGrade(id){flushEditor();const s=st[cur],g=gradeFor(s);if(!g)return;g.off=g.off||[];const i=g.off.indexOf(id);i<0?g.off.push(id):g.off.splice(i,1);saveGrades();render(true)}
 function clearGrades(){if(!confirm("清除本機成績趨勢？評語與名單不受影響。雲端資料不會刪除，之後要還原請按「下載還原成績趨勢」。"))return;gradeData=null;saveGrades();try{localStorage.setItem(GRADE_CLEARED_KEY,new Date().toISOString())}catch(e){}gradeMsgUI();const m=$("gradeMsg");if(m)m.textContent="已清除本機成績趨勢。";render(true)}
 function fmtHM(iso){const d=new Date(iso);if(isNaN(d))return"";return d.toLocaleTimeString("zh-TW",{hour12:false,hour:"2-digit",minute:"2-digit"})}
 function gradeMsgUI(){
@@ -1256,12 +1295,12 @@ async function importGrades(){
       let created=0;
       if(!st.length){
         Object.entries(gradeData.bySeat).sort((a,b)=>a[0]-b[0]).forEach(([seat,g])=>{
-          if(g.name){st.push({no:String(seat),name:g.name,s:[],w:[],k:[],e:[],ev:"",c:"",a:""});created++}
+          if(g.name){st.push({no:String(seat),name:g.name,s:[],w:[],k:[],e:[],ev:"",prev:"",c:"",a:""});created++}
         });
         if(created){cur=0;save()}
       }
       const matched=st.filter(s=>gradeFor(s)).length;
-      gradeMsgUI();render(true);
+      gradeMsgUI();flushEditor();render(true);
       const baseMsg="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。";
       if(m)m.textContent=baseMsg+"正在自動上傳成績趨勢…";
       const ok=await uploadGradesCloud(true);
@@ -1438,6 +1477,7 @@ function looksAutoAdvice(s){
 }
 function isHandAdvice(s){return !!(s.a&&s.a.trim()&&s.aSrc==="hand"&&!looksAutoAdvice(s))}
 function regenAdvice(){
+  flushEditor();
   const s=st[cur];if(!s)return;
   const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n")+"\n"+(s.a||"");
   const ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText);
@@ -1460,6 +1500,7 @@ function gradeHintSentence(s){
   return fitting[h%fitting.length];
 }
 function addGradeAdvice(){
+  flushEditor();
   const s=st[cur];if(!s)return;
   const trend=gradeHintSentence(s);if(!trend)return;
   const merged=mergedAdvice(s.a,trend);
@@ -1612,13 +1653,14 @@ function dupPhrases(text,name,used){
 function renderEventsHTML(s){
   const sel=s.e||[];
   const chips=EVENTS.map(x=>`<button class="tag s ${sel.includes(x[0])?"on":""}" onclick="togE('${x[0]}')">${sel.includes(x[0])?"✓ ":""}${x[0]}</button>`).join("");
-  return `<div class="cat"><button class="ch" onclick="SH['ev']=!SH['ev'];render(true)">${SH['ev']?"▸":"▾"} 🎬 具體小事（勾了評語更有畫面）${sel.length||s.ev?` <b>(${sel.length+(s.ev?1:0)})</b>`:""}</button>`+(SH['ev']?"":`<div class="tags">${chips}</div>
-  <div class="row" style="margin-top:6px"><input type="text" id="evCustom" value="${esc(s.ev||"")}" placeholder="自訂事件，如：運動會幫班上加油到最後" style="flex:1;min-width:180px" maxlength="24">
+  return `<div class="cat"><button class="ch" onclick="flushEditor();SH['ev']=!SH['ev'];render(true)">${SH['ev']?"▸":"▾"} 🎬 具體小事（勾了評語更有畫面）${sel.length||s.ev?` <b>(${sel.length+(s.ev?1:0)})</b>`:""}</button>`+(SH['ev']?"":`<div class="tags">${chips}</div>
+  <div class="row" style="margin-top:6px"><input type="text" id="evCustom" value="${esc(s.ev||"")}" oninput="updEv(this)" onchange="updEv(this)" placeholder="自訂事件，如：運動會幫班上加油到最後" style="flex:1;min-width:180px" maxlength="24">
   <button onclick="saveCustomEvent()">加入事件</button>${s.ev?`<button onclick="clearCustomEvent()">清除自訂</button>`:""}</div>`)+`</div>`;
 }
-function togE(label){const s=st[cur];s.e=s.e||[];const i=s.e.indexOf(label);i<0?s.e.push(label):s.e.splice(i,1);save();render(true)}
-function saveCustomEvent(){const s=st[cur];s.ev=($("evCustom").value||"").trim().slice(0,24);save();render(true)}
-function clearCustomEvent(){const s=st[cur];s.ev="";save();render(true)}
+function togE(label){flushEditor();const s=st[cur];s.e=s.e||[];const i=s.e.indexOf(label);i<0?s.e.push(label):s.e.splice(i,1);save();render(true)}
+function updEv(t){const s=st[cur];if(!s)return;const v=(t.value||"").trim().slice(0,24);if(v!==String(s.ev||"")){s.ev=v;save()}}
+function saveCustomEvent(){flushEditor();save();render(true)}
+function clearCustomEvent(){flushEditor();const s=st[cur];s.ev="";save();render(true)}
 
 
 /* ===== 之前老師的評語：延續優點與提醒，寫出這學期的進步 =====
@@ -1671,10 +1713,10 @@ function prevThemeText(s){
 }
 function renderPrevHTML(s){
   return `<div class="peerBox" style="background:var(--pks)"><h4><span>🧭 之前老師的評語（選填）</span></h4>
-  <textarea id="prevCm" style="min-height:64px" maxlength="600" oninput="updPrev(this)" placeholder="貼上前任老師寫的評語，產生新評語時會延續他提到的優點與提醒，寫出這學期的進步。">${esc(s.prev||"")}</textarea>
+  <textarea id="prevCm" style="min-height:64px" maxlength="600" oninput="updPrev(this)" onchange="updPrev(this)" onblur="updPrev(this)" placeholder="貼上前任老師寫的評語，產生新評語時會延續他提到的優點與提醒，寫出這學期的進步。">${esc(s.prev||"")}</textarea>
   <div class="hint" id="prevHint" style="margin-top:4px">${esc(prevThemeText(s))}${s.prev?"":"貼上後自動儲存；上傳名單評語到雲端時會一起同步，備份也包含。"}</div></div>`;
 }
-function updPrev(t){const s=st[cur];if(!s)return;s.prev=t.value.slice(0,600);const h=$("prevHint");if(h)h.textContent=prevThemeText(s)||"貼上後自動儲存；上傳名單評語到雲端時會一起同步，備份也包含。";save()}
+function updPrev(t){const s=st[cur];if(!s)return;const v=t.value.slice(0,600);const changed=v!==String(s.prev||"");s.prev=v;const h=$("prevHint");if(h)h.textContent=prevThemeText(s)||"貼上後自動儲存；上傳名單評語到雲端時會一起同步，備份也包含。";if(changed)save()}
 
 /* 提醒寫慢慢進步（溫暖版兩種、正式版一種），不是未來式建議 */
 const OBS_W={
@@ -1791,6 +1833,7 @@ function gradeTrendCommentFrags(s,formal){
   return out;
 }
 function gen(silent){
+  if(!silent)flushEditor();
   const s=st[cur];if(!s)return;
   /* 只有真的編輯過的手寫建議不覆蓋；程式產生（含舊資料未標記）可重按換說法、換成成績句 */
   const keepAdvice=isHandAdvice(s);
@@ -1928,7 +1971,7 @@ function gen(silent){
     if(!ba)ba=formal?"期許持續精進。":"下學期繼續加油。";
     if(len(ba)>MAXA)ba=[...ba].slice(0,MAXA-1).join("")+"。";
   }
-  s.c=best;
+  s.c=best;s.cSrc="auto";s.ok=false;
   const dupsAll=dupPhrases(best,s.name,usedPhrases);const dups=dupsAll.length>=3?dupsAll:[];
   const dupNote=dups.length?"提醒：與全班重複用詞「"+dups.slice(0,3).join("、")+"」，可重按換說法。":"";
   if(keepAdvice){
@@ -1941,11 +1984,12 @@ function gen(silent){
   return dups;
 }
 
-function tog(g,k){const s=st[cur];const a=s[g];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();render(true)}
-function sel(i){cur=i;note="";save();render()}
+function tog(g,k){flushEditor();const s=st[cur];const a=s[g];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();render(true)}
+function sel(i){flushEditor();cur=i;note="";save();render()}
+function confirmDraft(){const s=st[cur];if(!s)return;s.ok=true;save();render(true)}
 function grp(title,cats,g,cl){let h=`<h3>${title}</h3>`;
   cats.forEach(c=>{const k=g+c[0],n=c[1].filter(x=>st[cur][g].includes(x)).length;
-    h+=`<div class="cat"><button class="ch" onclick="SH['${k}']=!SH['${k}'];render(true)">${SH[k]?"▸":"▾"} ${c[0]}${n?` <b>(${n})</b>`:""}</button>`+(SH[k]?"":`<div class="tags">`+c[1].map(x=>`<button class="tag ${cl} ${st[cur][g].includes(x)?"on":""}" onclick="tog('${g}','${x}')">${x}</button>`).join("")+`</div>`)+`</div>`});
+    h+=`<div class="cat"><button class="ch" onclick="flushEditor();SH['${k}']=!SH['${k}'];render(true)">${SH[k]?"▸":"▾"} ${c[0]}${n?` <b>(${n})</b>`:""}</button>`+(SH[k]?"":`<div class="tags">`+c[1].map(x=>`<button class="tag ${cl} ${st[cur][g].includes(x)?"on":""}" onclick="tog('${g}','${x}')">${x}</button>`).join("")+`</div>`)+`</div>`});
   return h}
 
 function renderPeerReferenceHTML(s) {
@@ -1966,7 +2010,7 @@ function renderPeerReferenceHTML(s) {
     <div class="peerBox">
       <h4>
         <span>🌱 自評與同儕互評彙整參考（已彙整 ${pd.reviewCount || 0} 位同儕）</span>
-        <button type="button" class="miniBtn" onclick="applyPeerDataToStudent(st[cur], st[cur].peerData, true);save();render(true)">🔄 重新依分數自動勾選標籤</button>
+        <button type="button" class="miniBtn" onclick="flushEditor();applyPeerDataToStudent(st[cur], st[cur].peerData, true);save();render(true)">🔄 重新依分數自動勾選標籤</button>
       </h4>
       <div class="scoreGrid">${scoresHTML}</div>
       <p class="hint" style="margin:6px 0 0">沒勾具體小事時，產生評語會用同學閃光點＋成績趨勢拼內容，不會只寫一句空話。</p>
@@ -1984,39 +2028,61 @@ function renderPeerReferenceHTML(s) {
   `;
 }
 
+function refreshMarks(){
+  const marks=st.map((s,i)=>studentMark(s,i));
+  const done=marks.filter(m=>m.done).length,drafts=marks.filter(m=>m.draft).length;
+  const pt=$("pt"),pb=$("pb");
+  if(pt)pt.textContent=done+" / "+st.length+" 完成"+(drafts?"（初稿 "+drafts+"）":"");
+  if(pb)pb.style.width=(st.length?done/st.length*100:0)+"%";
+  const list=$("list");
+  if(list)[...list.children].forEach((btn,i)=>{const m=marks[i];if(!m)return;btn.classList.toggle("done",m.cls==="done");btn.classList.toggle("draft",m.cls==="draft");btn.classList.toggle("bad",m.cls==="bad");const d=btn.querySelector(".dot");if(d)d.textContent=m.label});
+  const cm=$("curMark"),m=marks[cur];
+  if(cm&&m){cm.textContent=m.curLabel;cm.className="curMark "+m.cls}
+}
 function render(keep){
-  const done=st.filter(s=>s.c.trim()).length;
-  $("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
-  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${s.c.trim()?"done":""}" onclick="sel(${i})"><span class="no">${esc(s.no)}</span>${esc(s.name)}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${s.c.trim()?"✓ 已存":"未寫"}</span></button>`).join("");
+  const marks=st.map((s,i)=>studentMark(s,i));
+  const done=marks.filter(m=>m.done).length,drafts=marks.filter(m=>m.draft).length;
+  $("pt").textContent=done+" / "+st.length+" 完成"+(drafts?"（初稿 "+drafts+"）":"");$("pb").style.width=(st.length?done/st.length*100:0)+"%";
+  $("list").innerHTML=st.map((s,i)=>`<button class="st ${i==cur?"on":""} ${marks[i].cls}" onclick="sel(${i})"><span class="no">${esc(s.no)}</span>${esc(s.name)}${s.peerData?'<span class="badge">互評</span>':''}<span class="dot">${marks[i].label}</span></button>`).join("");
   const ed=$("ed");
-  if(cur==null||!st[cur]){ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
-  const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
-  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b><span class="curMark ${s.c.trim()?"done":""}" id="curMark">${s.c.trim()?"✓ 已存，可再改":"未寫"}</span>
+  if(cur==null||!st[cur]){renderedFor=null;ed.innerHTML='<div class="empty">請使用左側「方式一：上傳 CSV」或「方式二：雲端連線室」匯入全班名單與互評資料。</div>';return}
+  const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length,mark=marks[cur];
+  renderedFor=studentKey(s);
+  ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b><span class="curMark ${mark.cls}" id="curMark">${mark.curLabel}</span>${mark.draft?'<button type="button" class="p" onclick="confirmDraft()">✓ 確認存檔</button>':""}
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}${renderPrevHTML(s)}
   <h3>✨ 優點與表現</h3>${renderEventsHTML(s)}${grp("",SC,"s","s").replace("<h3></h3>","")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
-  <div class="row"><label>語氣 <select onchange="tone=this.value;save()"><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="lively" ${tone=="lively"?"selected":""}>簡潔流暢</option><option value="formal" ${tone=="formal"?"selected":""}>正式肯定</option></select></label>
-  <label>稱呼 <select onchange="cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
+  <div class="row"><label>語氣 <select onchange="flushEditor();tone=this.value;save()"><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="lively" ${tone=="lively"?"selected":""}>簡潔流暢</option><option value="formal" ${tone=="formal"?"selected":""}>正式肯定</option></select></label>
+  <label>稱呼 <select onchange="flushEditor();cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
   <button class="p" onclick="gen()">✨ 產生評語（可重按換說法）</button></div>
   <h3>評語內容（日常生活表現，最多 50 字）</h3>
-  <textarea id="cm" oninput="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${esc(s.c)}</textarea>
+  <textarea id="cm" oninput="upd(this)" onchange="upd(this)" onblur="upd(this)" oncompositionend="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${esc(s.c)}</textarea>
   <div class="row"><span class="hint">${esc(note)}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} / ${MAX} 字</span></div>
   <h3>導師具體建議（最多 30 字）</h3>
-  <textarea id="ca" style="min-height:70px" oninput="updA(this)" placeholder="按「產生評語」會自動填入成績趨勢（30 字內）；也可手寫，手寫後不會被覆蓋。">${esc(s.a||"")}</textarea>
+  <textarea id="ca" style="min-height:70px" oninput="updA(this)" onchange="updA(this)" onblur="updA(this)" oncompositionend="updA(this)" placeholder="按「產生評語」會自動填入成績趨勢（30 字內）；也可手寫，手寫後不會被覆蓋。">${esc(s.a||"")}</textarea>
   <div class="row"><span class="hint">${isHandAdvice(s)?"手寫建議，產生時不會覆蓋。":(s.a&&s.a.trim()?"程式產生的建議，可重新產生。":"")}</span>${gradeTagsOn(s).length&&!isHandAdvice(s)?'<button type="button" onclick="regenAdvice()">📈 重新產生建議（含成績句）</button>':""}<span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} / ${MAXA} 字</span></div>
   <div id="gradeHintWrap">${renderGradeAdviceHintHTML(s)}</div>`}
 
-function updA(t){const s=st[cur];s.a=t.value;s.aSrc=t.value.trim()?"hand":undefined;const n=[...s.a].length;$("cna").textContent=n+" / "+MAXA+" 字";$("cna").className="cnt "+(n>MAXA?"bad":"");const w=$("gradeHintWrap");if(w)w.innerHTML=renderGradeAdviceHintHTML(s);save()}
-function upd(t){const s=st[cur];s.c=t.value;const n=[...s.c].length;$("cn").textContent=n+" / "+MAX+" 字";$("cn").className="cnt "+(n>MAX?"bad":"");save();
-  const done=st.filter(x=>x.c.trim()).length;$("pt").textContent=done+" / "+st.length+" 完成";$("pb").style.width=(st.length?done/st.length*100:0)+"%";
-  const has=!!s.c.trim(),btn=$("list").children[cur];
-  if(btn){btn.classList.toggle("done",has);const d=btn.querySelector(".dot");if(d)d.textContent=has?"✓ 已存":"未寫"}
-  const cm=$("curMark");if(cm){cm.textContent=has?"✓ 已存，可再改":"未寫";cm.classList.toggle("done",has)}}
+function updA(t){const s=st[cur];if(!s)return;const changed=applyAdviceEdit(s,t.value);const n=[...s.a].length;const cna=$("cna");if(cna){cna.textContent=n+" / "+MAXA+" 字";cna.className="cnt "+(n>MAXA?"bad":"")}const w=$("gradeHintWrap");if(w)w.innerHTML=renderGradeAdviceHintHTML(s);if(changed){save();refreshMarks()}}
+function upd(t){const s=st[cur];if(!s)return;const changed=applyCommentEdit(s,t.value);const n=[...s.c].length;const cn=$("cn");if(cn){cn.textContent=n+" / "+MAX+" 字";cn.className="cnt "+(n>MAX?"bad":"")}if(changed){save();refreshMarks()}}
+/* 切換學生/產生/匯出/上傳前，把欄位裡還沒觸發 oninput 的字（注音組字、貼上、語音輸入）先寫回目前學生 */
+function flushEditor(){
+  if(cur==null||!st[cur]||renderedFor!==studentKey(st[cur]))return false;
+  const s=st[cur];let changed=false;
+  const cm=$("cm"),ca=$("ca"),pv=$("prevCm"),ev=$("evCustom");
+  if(cm&&applyCommentEdit(s,cm.value))changed=true;
+  if(ca&&applyAdviceEdit(s,ca.value))changed=true;
+  if(pv){const v=pv.value.slice(0,600);if(v!==String(s.prev||"")){s.prev=v;changed=true}}
+  if(ev){const v=(ev.value||"").trim().slice(0,24);if(v!==String(s.ev||"")){s.ev=v;changed=true}}
+  if(changed){save();refreshMarks()}
+  return changed;
+}
 function go(d){const i=cur+d;if(i>=0&&i<st.length)sel(i)}
 function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function tbl(){const c='style="border:1px solid #666;padding:6px 8px;vertical-align:top;color:#000;background:#fff;font:14px/1.6 sans-serif"',hc='style="border:1px solid #666;padding:6px 8px;color:#000;background:#e8e8e8;font:bold 14px sans-serif"';
   return '<table style="border-collapse:collapse;width:100%;background:#fff"><thead><tr><th '+hc+' width="8%">座號</th><th '+hc+' width="12%">姓名</th><th '+hc+' width="45%">評語內容</th><th '+hc+' width="35%">導師具體建議</th></tr></thead><tbody>'+st.map(s=>'<tr><td '+c+'>'+esc(s.no)+'</td><td '+c+'>'+esc(s.name)+'</td><td '+c+'>'+esc(s.c)+'</td><td '+c+'>'+esc(s.a)+'</td></tr>').join("")+'</tbody></table>'}
 function showExport(){
+  flushEditor();
   if(!st.length)return;
   $("ed").innerHTML=`<b style="font-size:18px">匯出全部評語</b><p class="hint">表格共 4 欄：座號｜姓名｜評語內容｜導師具體建議。</p>
   <div class="row"><button class="p" onclick="cpT()">複製表格（貼到 Google 文件）</button><button onclick="dl()">下載 Word 檔（可用 Google 文件開啟）</button><button onclick="cp()">複製為試算表格式</button><button onclick="render()">返回編輯</button></div>
@@ -2100,7 +2166,7 @@ async function downloadGradesCloud(){
   if(rec.updatedAt)gradeData.cloudAt=rec.updatedAt;
   if(!saveGrades()){gradeCloudMsg("⚠ 本機儲存空間不足，還原未完成。");return}
   try{localStorage.removeItem(GRADE_CLEARED_KEY)}catch(e){}
-  gradeMsgUI();render(true);
+  gradeMsgUI();flushEditor();render(true);
   gradeCloudMsg("✓ 已下載還原 "+Object.keys(data.bySeat).length+" 人成績趨勢 "+new Date().toLocaleString("zh-TW",{hour12:false}));
  }catch(e){gradeCloudMsg("⚠ 下載失敗，請確認網路與資料庫權限，本機成績未受影響。")}
 }
@@ -2113,6 +2179,7 @@ function getCustomSyncSettings(){try{const c=JSON.parse(localStorage.getItem(SYN
 function getSyncSettings(){return getCustomSyncSettings()||{...DEFAULT_SYNC,isDefault:true}}
 function syncModeUI(){const m=$("syncModeMsg");if(!m)return;const c=getCustomSyncSettings();m.textContent=c?"目前使用自訂同步路徑（不會被預設覆蓋）。若其他裝置要用預設同步，請兩欄清空儲存回預設，再重新匯入成績一次。":"☁️ 目前使用預設雲端同步，已自動開啟，不用填任何設定。"}
 function backupJSON(){
+ flushEditor();
  const payload={version:1,exportedAt:new Date().toISOString(),st,cur,tone,cl};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
  const u=URL.createObjectURL(blob),a=document.createElement("a");
@@ -2122,7 +2189,7 @@ function backupJSON(){
 function restoreJSON(){
  const f=document.createElement("input");f.type="file";f.accept=".json,application/json";
  f.onchange=async()=>{const file=f.files?.[0];if(!file)return;
- try{const data=JSON.parse(await file.text());if(!Array.isArray(data.st))throw new Error("格式不正確");
+ try{const data=JSON.parse(await file.text());if(!data||!(Array.isArray(data.st)||(data.st&&typeof data.st==="object")))throw new Error("格式不正確");
  if(!confirm("匯入將取代目前名單與評語，建議先下載備份。確定匯入？"))return;
  normState(data);note="";save();render();alert("備份匯入成功，共 "+st.length+" 位。");
  }catch(e){alert("匯入失敗：檔案格式不正確。")}};
@@ -2138,6 +2205,7 @@ function saveSyncSettings(){
  autoRestoreGradesOnOpen();
 }
 async function syncPush(){
+ flushEditor();
  const cfg=getSyncSettings();
  if(!confirm("將名單與評語上傳至雲端並覆蓋雲端舊名單評語？（含之前老師的評語，不含成績趨勢）"))return;
  try{const payload={st,cur,tone,cl,updatedAt:new Date().toISOString()};
@@ -2149,7 +2217,7 @@ async function syncPull(){
  const cfg=getSyncSettings();
  if(!confirm("下載名單評語會取代此裝置目前名單與評語，建議先下載備份。確定下載？"))return;
  try{const r=await fetch(cfg.url+"/"+encodeURIComponent(cfg.key)+".json");
- if(!r.ok)throw new Error();const d=await r.json();if(!d||!Array.isArray(d.st))throw new Error();
+ if(!r.ok)throw new Error();const d=await r.json();if(!d||!(Array.isArray(d.st)||(d.st&&typeof d.st==="object")))throw new Error();
  normState(d);note="";save();render();alert("名單評語下載完成，共 "+st.length+" 位。");
  }catch(e){alert("下載失敗：雲端還沒有名單評語，或網路不通。")}
 }
@@ -2195,7 +2263,7 @@ async function autoRestoreGradesOnOpen(){
     if(rec.updatedAt)gradeData.cloudAt=rec.updatedAt;
     if(!saveGrades()){if(det)det.open=true;gradeCloudMsg("⚠ 本機儲存空間不足，自動還原未完成。");return}
     try{localStorage.removeItem(GRADE_CLEARED_KEY)}catch(e){}
-    gradeMsgUI();render(true);
+    gradeMsgUI();flushEditor();render(true);
     gradeCloudMsg("☁️ 已自動還原雲端 "+Object.keys(data.bySeat).length+" 人成績趨勢 "+new Date().toLocaleString("zh-TW",{hour12:false}));
   }catch(e){
     if(!hasLocal()){const det=$("gradeImp");if(det)det.open=true;gradeCloudMsg("⚠ 雲端成績讀取失敗，請確認網路後重新整理，或按「下載還原成績趨勢」重試。")}
