@@ -1465,24 +1465,24 @@ function gradeExcellentCommentFrags(s,formal){
   const subj=allTag?"各科":excTags.slice(0,2).map(x=>x.subj).join("、")+(excTags.length>2?"等科":"");
   const dou=multi?"都":"";
   if(allTag)return formal?[
-    "各科"+adv+"表現優秀，值得肯定",
-    always?"整體表現一直優秀，學習態度踏實":"整體表現優秀，學習態度踏實",
-    "各科都"+adv+"保持優秀表現"
+    "各科"+adv+"表現優秀，每次段考都維持水準",
+    always?"整體表現一直優秀，基礎扎實、態度踏實":"整體表現優秀，基礎扎實、態度踏實",
+    "各科都"+adv+"保持優秀表現，學習穩定"
   ]:[
-    "各科都"+adv+"很優秀，穩穩保持",
-    "各科"+adv+"表現優秀，踏實又穩定",
-    always?"整體一直優秀，學習很踏實":"整體表現優秀，學習很踏實",
-    "各科都"+adv+"很穩，表現優秀"
+    "各科都"+adv+"很優秀，每次段考都維持水準",
+    "各科"+adv+"表現優秀，基礎扎實又穩定",
+    always?"整體一直優秀，學得很踏實、很少失常":"整體表現優秀，學得很踏實",
+    "各科都"+adv+"很穩，優秀得讓老師放心"
   ];
   return formal?[
-    subj+adv+"表現優秀，值得肯定",
-    subj+dou+adv+"表現優異，學習態度踏實",
-    subj+"為強項，"+adv+"保持優秀表現"
+    subj+adv+"表現優秀，每次段考都維持水準",
+    subj+dou+adv+"表現優異，觀念扎實、態度踏實",
+    subj+"為強項，"+adv+"保持優秀，發揮穩定"
   ]:[
-    subj+dou+adv+"很優秀，穩穩保持",
-    subj+adv+"表現優秀，踏實又穩定",
-    subj+"是強項，"+adv+"表現得很優秀",
-    always?subj+"一直優秀，學習很踏實":subj+"表現優秀，學習很踏實"
+    subj+dou+adv+"很優秀，每次段考都維持水準",
+    subj+adv+"表現優秀，觀念扎實、很少失常",
+    subj+"是強項，"+adv+"優秀得很穩定",
+    always?subj+"一直優秀，學得踏實、老師很放心":subj+"表現優秀，學得很踏實"
   ];
 }
 function renderGradeHTML(s){
@@ -1686,6 +1686,50 @@ const OBS_W={
 "容易焦躁":["先深呼吸再處理，慢慢穩下來了","焦躁次數少了，老師看得出來","情緒調適漸有進步，處事趨於沉穩"]
 };
 
+
+/* 沒具體觀察時拼內容：同儕閃光點（主題化，不照抄留言）＋成績趨勢。
+   優先序：具體小事 > 前任老師延續 > 互評閃光點＋趨勢優秀/進步 > 勾選標籤。 */
+const PEER_THEMES=[
+ {keys:["幫忙","熱心","助人","服務","借"],sent:["同學眼中你很熱心，需要幫忙時常想到你","同學說你樂於助人，班上氣氛被你帶得很暖"]},
+ {keys:["負責","可靠","交代","幹部","準時","守時"],sent:["同學覺得你很可靠，交代的事不用擔心","在同學眼中你做事負責，是讓人放心的夥伴"]},
+ {keys:["幽默","開朗","好笑","活潑","笑"],sent:["同學說你很開朗，常讓大家笑出來","同學眼中的你有活力，班上因為你熱鬧很多"]},
+ {keys:["認真","努力","用功","筆記","專心"],sent:["同學看得出你認真，學習態度被大家肯定","同學說你肯下功夫，這份踏實很難得"]},
+ {keys:["合作","團隊","分組","配合"],sent:["分組時同學很信任你，配合起來很順","同學覺得你好合作，是組裡的安定力量"]},
+ {keys:["體貼","關心","溫柔","安慰","同理","包容"],sent:["同學覺得你很體貼，會留意別人的感受","同學說你溫暖好相處，難過時想找你聊"]},
+ {keys:["細心","仔細","整理","整齊"],sent:["同學說你做事細心，細節都顧得到","在同學眼中你很仔細，事情交給你很安心"]},
+ {keys:["領導","帶領","組織","分配"],sent:["同學覺得你有領導力，分組時會帶大家走","同學眼中你能把事情安排好，很有條理"]},
+ {keys:["運動","體育","跑","球"],sent:["同學說你運動表現亮眼，班上比賽少不了你","在運動場上同學都很佩服你的拚勁"]},
+ {keys:["聰明","思考","想法","邏輯","反應"],sent:["同學覺得你想法清楚，常提出好點子","同學說你反應快，討論時很有幫助"]},
+ {keys:["誠實","正直","公平","公正"],sent:["同學覺得你誠實公正，相處起來很安心","在同學眼中你很正直，值得信任"]},
+ {keys:["堅持","毅力","不放棄","努力不懈"],sent:["同學看得出你的堅持，不輕易放棄","同學說你很有毅力，慢慢把事情做完"]}
+];
+const PEER_DIM_FRAGS=[
+ ["同學覺得你品格很好，相處讓人安心","在同學眼中你守規矩又誠實"],
+ ["同學覺得你自律負責，是可靠的夥伴","同學說你做事有條理，不用催"],
+ ["同學覺得你情緒穩定，遇到事沉得住氣","同學眼中的你很有韌性，不輕易放棄"],
+ ["同學覺得你好合作，分組時很受信任","同學說你樂於助人，團隊氣氛很好"],
+ ["同學覺得你愛思考，常有自己的想法","同學說你好奇心強，討論時很投入"],
+ ["同學覺得你體貼溫暖，會關心別人","同學眼中的你好相處，讓人想親近"]
+];
+function peerHighlightFrags(s){
+  const pd=s&&s.peerData;if(!pd)return[];
+  const out=[];
+  const texts=(pd.highlights||[]).map(x=>String(x).replace(/^【[^】]*】/,"").trim()).filter(Boolean);
+  const joined=texts.join(" ");
+  PEER_THEMES.forEach(th=>{if(th.keys.some(k=>joined.includes(k)))out.push(...th.sent)});
+  (pd.peerDimAvg||[]).forEach((v,i)=>{if(Number(v)>=4.2&&PEER_DIM_FRAGS[i])out.push(...PEER_DIM_FRAGS[i])});
+  return [...new Set(out)];
+}
+/* 趨勢進步/突出寫進評語（優秀另有 gradeExcellentCommentFrags）：寫怎麼進步，不寫分數名次 */
+function gradeTrendCommentFrags(s,formal){
+  const tags=gradeTagsOn(s),out=[];
+  const up=tags.filter(x=>x.kind==="up"&&x.subj).map(x=>x.subj);
+  const strong=tags.filter(x=>x.kind==="strong"&&x.subj).map(x=>x.subj);
+  if(up.length){const u=up.slice(0,2).join("、");out.push(...(formal?[u+"進步明顯，努力有了成果",u+"表現逐步提升，值得肯定"]:[u+"進步很多，看得出有下功夫",u+"慢慢追上來了，努力有了成果",u+"這學期往前走了一大步"]))}
+  if(strong.length){const u=strong.slice(0,2).join("、");out.push(...(formal?[u+"表現亮眼，是學習上的強項"]:[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]))}
+  if(tags.some(x=>x.id==="up-all"))out.push(formal?"整體表現逐步提升，值得肯定":"整體進步看得見，狀態越來越穩");
+  return out;
+}
 function gen(silent){
   const s=st[cur];if(!s)return;
   /* 只有真的編輯過的手寫建議不覆蓋；程式產生（含舊資料未標記）可重按換說法、換成成績句 */
@@ -1705,6 +1749,9 @@ function gen(silent){
   const frag=(bank,k)=>{const vs=NAT[k]||((bank.find(x=>x[0]==k)||[]).slice(1));return vs.length?rnd(fresh(vs)):null};
   const hasGrade=gradeTagsOn(s).length>0;
   const excFrags=gradeExcellentCommentFrags(s,formal); /* 一直優秀必須出現在評語裡 */
+  const peerFragsAll=peerHighlightFrags(s);
+  const trendFragsAll=gradeTrendCommentFrags(s,formal);
+  const noConcrete=!eventFrags(s).length&&!prevContinueFrags(s).length; /* 沒具體觀察：用互評＋趨勢拼 */
   /* 稱呼一定要出現在評語開頭：所有開頭句型都以 nm 起始，不用空字串或「你」代替 */
   /* 觀察式開頭：老師觀察到你／有注意到你，像導師親眼看見一樣 */
   const openers=formal?[nm+"本學期",nm+"這一學期",nm+"本學期以來"]
@@ -1722,13 +1769,21 @@ function gen(silent){
     const wf=sh(s.w).map(k=>{const o=OBS_W[k];return o?rnd(fresh(formal?[o[2]]:[o[0],o[1]])):frag(W,k)}).filter(Boolean);
     const ef=sh(eventFrags(s)).filter(v=>!usedText.includes(v.slice(0,10)));
     const pf=sh(prevContinueFrags(s));
+    const peerF=sh(peerFragsAll).filter(v=>!usedText.includes(v.slice(0,10)));
+    const trendF=sh(trendFragsAll).filter(v=>!usedText.includes(v.slice(0,10)));
     const op=rnd(openers);
     let parts=[];
     if(excFrags.length){
-      /* 優秀句放評語第一句；中長版再帶延續/具體小事/優點，短版只寫優秀 */
+      /* 優秀第一句寫怎麼優秀；第二句優先具體小事/延續，沒具體觀察就用互評閃光點拼，不只寫「穩穩保持」 */
       parts.push(op+"，"+rnd(fresh(excFrags))+"。");
-      const second=(pf[0]&&Math.random()<0.5)?pf[0]:(ef[0]||pf[0]||sf[0]);
-      if(style!=="short"&&second&&Math.random()<(style==="long"?0.85:0.6))parts.push(second+"。");
+      const second=ef[0]||pf[0]||peerF[0]||sf[0];
+      if(second&&(ef[0]&&second===ef[0]||noConcrete&&peerF[0]&&second===peerF[0]||style!=="short"&&Math.random()<(style==="long"?0.9:0.75)))parts.push(second+"。");
+    }else if(noConcrete&&(peerF.length||trendF.length)){
+      /* 沒具體觀察：互評閃光點＋趨勢進步/突出拼成有內容的評語 */
+      const first=peerF[0]||trendF[0];
+      parts.push(op+"，"+first+"。");
+      const second=peerF[0]&&trendF[0]?trendF[0]:(sf[0]||peerF[1]);
+      if(second&&(peerF[0]&&trendF[0]||Math.random()<(style==="short"?0.5:0.9)))parts.push(second+"。");
     }else if(pf.length&&Math.random()<0.9){
       /* 延續前任老師的優點/提醒，寫進步；再帶具體小事或目前優點 */
       parts.push(op+"，"+pf[0]+"。");
@@ -1769,6 +1824,9 @@ function gen(silent){
     if(opKey&&usedText.includes(opKey))score-=10;
     if(wf.length&&!t.includes(wf[0].slice(0,8)))score-=60;
     if(excFrags.length&&!t.includes("優秀"))score-=200; /* 保險：優秀沒進評語的候選句淘汰 */
+    if(noConcrete&&peerF.length&&t.includes(peerF[0].slice(0,8)))score+=25; /* 沒具體觀察時互評拼入加分 */
+    if(noConcrete&&trendF.length&&t.includes(trendF[0].slice(0,6)))score+=15;
+    if(excFrags.length&&parts.length<2&&!wf.length)score-=80; /* 只寫優秀一句太單薄、沒誠意，淘汰 */
     if(usedText.includes(t.slice(0,12)))score-=40;
     if(score>bs){bs=score;best=t}
   }
@@ -1779,6 +1837,12 @@ function gen(silent){
     /* 重按產生時也避開自己目前的自動建議，換一種說法 */
     ba=gradeAdvice(s,rnd,usedText+(s.aSrc==="auto"?"\n"+(s.a||""):""));
     if(ba)gradeUsed=true;
+    if(!excFrags.length&&trendFragsAll.length&&best&&/進步|往前走|追上來|亮眼|強項/.test(best)&&/進步|亮眼|強項/.test(ba)){
+      /* 進步/突出已寫進評語，建議改寫下一步，不重複同一點 */
+      const gt2=gradeTagsOn(s);
+      const weak2=gt2.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
+      ba=weak2?rnd([weak2+"慢慢訂正，會越來越穩。",weak2+"先訂正錯題，慢慢來就好。"]):(formal?rnd(["期許持續精進，挑戰自己。","盼穩步前行，持續成長。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","保持這個節奏，慢慢挑戰更難的題目。"]));
+    }
     if(excFrags.length&&ba.includes("優秀")){
       /* 優秀已寫進評語，建議改寫下一步，不和評語重複同一點 */
       const gt=gradeTagsOn(s);
@@ -1806,7 +1870,7 @@ function gen(silent){
     note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";
-    note=(excFrags.length?"一直優秀已寫進評語。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
+    note=(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用同學閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
@@ -1840,6 +1904,7 @@ function renderPeerReferenceHTML(s) {
         <button type="button" class="miniBtn" onclick="applyPeerDataToStudent(st[cur], st[cur].peerData, true);save();render(true)">🔄 重新依分數自動勾選標籤</button>
       </h4>
       <div class="scoreGrid">${scoresHTML}</div>
+      <p class="hint" style="margin:6px 0 0">沒勾具體小事時，產生評語會用同學閃光點＋成績趨勢拼內容，不會只寫一句空話。</p>
       <div class="qualGrid">
         <div class="qualCard">
           <h5>💌 同學眼中的閃光點</h5>
