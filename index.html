@@ -1928,6 +1928,7 @@ function gen(silent){
   const s=st[cur];if(!s)return;
   /* 只有真的編輯過的手寫建議不覆蓋；程式產生（含舊資料未標記）可重按換說法、換成成績句 */
   const keepAdvice=isHandAdvice(s);
+  const prevC=(s.c||"").trim(),prevA=(s.a||"").trim(); /* 重按換說法：避開目前這一版 */
   if(!silent&&s.c&&s.c.trim()&&!confirm(keepAdvice?"重新產生會覆蓋目前評語；手寫的導師建議會保留，確定？":"重新產生會覆蓋目前評語與建議，確定？"))return;
   const rnd=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),len=t=>[...t].length;
   const formal=tone==="formal",warm=tone!=="lively"&&!formal; /* 三風格：warm溫暖鼓勵／lively簡潔流暢／formal正式肯定 */
@@ -1958,7 +1959,7 @@ function gen(silent){
     :warm?["繼續保持喔！","很棒，繼續保持！","進步很實在。","這樣很好，繼續下去。","慢慢來，越來越好。",""]
     :["繼續保持。","慢慢進步就好。","保持這個節奏。",""];
   let best=null,bs=-Infinity;
-  for(let n=0;n<120;n++){
+  for(let n=0;n<400;n++){
     /* 有成績趨勢時，評語不再寫「成績進步」類句子，趨勢細節只放導師建議 */
     const sf=sh(s.s.filter(k=>!(hasGrade&&k==="成績進步"))).map(k=>frag(S,k)).filter(Boolean);
     const wf=sh(s.w).map(k=>{const o=OBS_W[k];return o?rnd(fresh(formal?[o[2]]:[o[0],o[1]])):frag(W,k)}).filter(Boolean);
@@ -2027,9 +2028,16 @@ function gen(silent){
     if(noConcrete&&trendF.length&&t.includes(trendF[0].slice(0,6)))score+=15;
     if(excFrags.length&&parts.length<2&&!wf.length)score-=80; /* 只寫優秀一句太單薄、沒誠意，淘汰 */
     if(usedText.includes(t.slice(0,12)))score-=40;
+    if(prevC&&t===prevC)score-=10000; /* 與目前評語一字不差，直接淘汰 */
+    else if(prevC)score-=dupPhrases(t,s.name,keyPhrases(prevC,s.name)).length*35; /* 與目前版共用詞組越多扣越多，逼出不同說法 */
     if(score>bs){bs=score;best=t}
   }
   if(!best)best=alertFrags.length?nm+"這學期，"+alertFrags[0]+"。":excFrags.length?nm+"這學期，"+excFrags[0]+"。":nm+"這學期慢慢累積，進步很實在。";
+  if(prevC&&best===prevC){
+    /* 句庫太小時的保險：換開頭或結尾，保證重按看得出換了說法 */
+    const alts=[best.replace(nm+"這一學期下來",nm+"這學期"),best.replace(nm+"這學期",nm+"這一學期"),best.replace(/。$/,"，繼續保持。"),best.replace(/，繼續保持。$/,"。"),best.replace(/。$/,"，慢慢累積。")];
+    best=alts.find(x=>x!==prevC&&len(x)<=MAX&&x.startsWith(nm))||best;
+  }
   /* 導師具體建議（最多30字）：成績趨勢優先，其次勾選的建議方向 */
   let ba="",gradeUsed=false;
   if(!keepAdvice){
@@ -2062,6 +2070,7 @@ function gen(silent){
     if(!ba){const fb=formal?["盼穩步前行，持續成長。","期許持續精進，挑戰自己。","保持踏實節奏，慢慢累積。"]:["下學期繼續加油。","保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。"];const fbOk=fb.filter(x=>dupPhrases(x,s.name,keyPhrases(best,s.name)).length===0);ba=rnd(fbOk.length?fbOk:fb);}
     if(len(ba)>MAXA)ba=[...ba].slice(0,MAXA-1).join("")+"。";
   }
+  if(!keepAdvice&&prevA&&ba===prevA){const altA=(formal?["盼穩步前行，持續成長。","期許持續精進，挑戰自己。","保持踏實節奏，慢慢累積。"]:["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]).find(x=>x!==prevA&&len(x)<=MAXA);if(altA)ba=altA}
   s.c=best;s.cSrc="auto";s.ok=false;
   const dupsAll=dupPhrases(best,s.name,usedPhrases);const dups=dupsAll.length>=3?dupsAll:[];
   const dupNote=dups.length?"提醒：與全班重複用詞「"+dups.slice(0,3).join("、")+"」，可重按換說法。":"";
