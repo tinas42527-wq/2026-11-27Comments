@@ -112,7 +112,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應。成績不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步與低分科目都會列出。成績不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
@@ -1057,7 +1057,10 @@ Object.assign(NAT,{"善於傾聽": ["同學講話時你會認真聽完，不會�
    localStorage key 獨立存放；backupJSON/syncPush 只送 {st,cur,tone,cl}，
    normStudents 也會剝除未知欄位，成績趨勢不會被帶出去。 */
 const GRADE_KEY="cm1_grades_local_only";
-const GRADE_SUBJECTS=["國文","英文","數A","數B","物理","化學","生物","地科","歷史","地理","公民"];
+const GRADE_SUBJECTS=["國文","英文","數學","數A","數B","物理","化學","生物","地科","歷史","地理","公民"];
+/* 科目欄位寫法不一（國語文/英語文/數學A…）統一成短名，避免整科被漏掉 */
+const GRADE_SUBJECT_ALIAS={"國語文":"國文","國語":"國文","英語文":"英文","英語":"英文","英聽":"英文","數學A":"數A","數學（A）":"數A","數學(A)":"數A","數甲":"數A","數學B":"數B","數學（B）":"數B","數學(B)":"數B","數乙":"數B","地球科學":"地科","公民與社會":"公民"};
+function gradeSubjectName(v){const t=String(v||"").trim().replace(/\s+/g,"");if(GRADE_SUBJECTS.includes(t))return t;return GRADE_SUBJECT_ALIAS[t]||""}
 let gradeData=null;
 try{gradeData=JSON.parse(localStorage.getItem(GRADE_KEY)||"null")}catch(e){gradeData=null}
 function saveGrades(){try{if(gradeData)localStorage.setItem(GRADE_KEY,JSON.stringify(gradeData));else localStorage.removeItem(GRADE_KEY);return true}catch(e){return false}}
@@ -1079,7 +1082,7 @@ function gradeMsgUI(){
       pill.textContent=t;pill.classList.add("ok");
     }else{pill.textContent="尚未匯入成績";pill.classList.remove("ok")}
   }
-  if(m&&has){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），雲端同步已自動開啟。"}
+  if(m&&has){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），雲端同步已自動開啟。"+(gradeData.v>=2?"":"⚠ 這是舊版趨勢（只挑部分科目），請重新匯入成績 Excel 一次，低分與退步科目才會全部顯示。")}
   else if(m&&!has)m.textContent="☁️ 雲端同步已自動開啟，匯入後自動上傳，換裝置開頁自動還原。";
 }
 
@@ -1147,8 +1150,8 @@ async function parseGradesXlsx(file){
       if(hi>=0)return;
       const vals=Object.entries(row);
       const seat=vals.find(([,v])=>String(v).trim()==="座號");
-      const subs=vals.filter(([,v])=>GRADE_SUBJECTS.includes(String(v).trim()));
-      if(seat&&subs.length>=2){hi=ri;seatCol=Number(seat[0]);subs.forEach(([ci,v])=>subCols[String(v).trim()]=Number(ci));
+      const subs=vals.map(([ci,v])=>[ci,gradeSubjectName(v)]).filter(([,v])=>v);
+      if(seat&&subs.length>=2){hi=ri;seatCol=Number(seat[0]);subs.forEach(([ci,v])=>{if(subCols[v]==null)subCols[v]=Number(ci)});
         const nm=vals.find(([,v])=>String(v).trim()==="姓名");nameCol=nm?Number(nm[0]):-1;}
     });
     if(hi<0)continue;
@@ -1177,21 +1180,22 @@ function buildGradeTrends(exams){
       if(ls.scores[sub]!=null&&fs&&fs.scores[sub]!=null){deltas[sub]=Math.round((ls.scores[sub]-fs.scores[sub])*10)/10;sum+=deltas[sub];cnt++}
     });
     const avgDelta=cnt?sum/cnt:0;
+    /* 所有主要科目一起檢查：進步（+8以上）、退步（-8以下）、低分（未達60）全列出，不互相擋掉 */
     const up=subjects.filter(s=>deltas[s]>=8).sort((a,b)=>deltas[b]-deltas[a]);
     const down=subjects.filter(s=>deltas[s]<=-8).sort((a,b)=>deltas[a]-deltas[b]);
     const strong=subjects.filter(s=>ls.scores[s]>=80).sort((a,b)=>ls.scores[b]-ls.scores[a]);
-    const weak=subjects.filter(s=>ls.scores[s]<50&&!down.includes(s)).sort((a,b)=>ls.scores[a]-ls.scores[b]);
+    const low=subjects.filter(s=>ls.scores[s]<60);
+    /* 待加強＝退步∪低分，依目前分數低到高排（最弱的先寫進建議），同分再比退步幅度；不顯示分數 */
+    const weak=[...new Set([...down,...low])].sort((a,b)=>(ls.scores[a]-ls.scores[b])||((deltas[a]||0)-(deltas[b]||0)));
     const tags=[];
     if(exams.length>1&&(avgDelta>=3||up.length>=2))tags.push({id:"up-all",kind:"up",label:"進步明顯"});
-    up.slice(0,2).forEach(s=>tags.push({id:"up-"+s,kind:"up",subj:s,label:s+"進步"}));
-    strong.slice(0,1).forEach(s=>{if(!up.includes(s))tags.push({id:"strong-"+s,kind:"strong",subj:s,label:s+"突出"})});
-    down.slice(0,1).forEach(s=>tags.push({id:"weak-"+s,kind:"weak",subj:s,label:s+"待加強"}));
-    if(!down.length)weak.slice(0,1).forEach(s=>tags.push({id:"weak-"+s,kind:"weak",subj:s,label:s+"待加強"}));
-    if(exams.length>1&&Math.abs(avgDelta)<3&&!up.length&&!down.length)tags.push({id:"stable",kind:"stable",label:"表現穩定"});
+    up.forEach(s=>tags.push({id:"up-"+s,kind:"up",subj:s,label:s+"進步"}));
+    strong.slice(0,2).forEach(s=>{if(!up.includes(s))tags.push({id:"strong-"+s,kind:"strong",subj:s,label:s+"突出"})});
+    weak.forEach(s=>tags.push({id:"weak-"+s,kind:"weak",subj:s,label:s+"待加強"}));
     if(!tags.length)tags.push({id:"stable",kind:"stable",label:"表現穩定"});
-    bySeat[seat]={name:ls.name,up:up.slice(0,2),down:down.slice(0,1),strong:strong.slice(0,1),weak:weak.slice(0,1),avgDelta:Math.round(avgDelta*10)/10,tags,off:[]};
+    bySeat[seat]={name:ls.name,up,down,strong:strong.slice(0,2),weak,avgDelta:Math.round(avgDelta*10)/10,tags,off:[]};
   }
-  return{subjects,bySeat,exams:exams.map(e=>e.name),importedAt:new Date().toISOString()};
+  return{v:2,subjects,bySeat,exams:exams.map(e=>e.name),importedAt:new Date().toISOString()};
 }
 async function importGrades(){
   const f=document.createElement("input");f.type="file";f.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -1224,8 +1228,8 @@ async function importGrades(){
 function gradeAdviceOptions(s){
   const tags=gradeTagsOn(s);if(!tags.length)return[];
   const has=id=>tags.some(t=>t.id===id);
-  const upSubs=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj);
-  const weakSub=(tags.find(t=>t.kind==="weak")||{}).subj;
+  const upSubs=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj).slice(0,2);
+  const weakSub=tags.filter(t=>t.kind==="weak"&&t.subj).map(t=>t.subj).slice(0,2).join("、");
   const strongSub=(tags.find(t=>t.kind==="strong")||{}).subj;
   const up=upSubs.join("、");
   let out=[];
@@ -1285,8 +1289,8 @@ function mergedAdvice(hand,trend){
 function gradeShortAdviceOptions(s){
   const tags=gradeTagsOn(s);if(!tags.length)return[];
   const has=id=>tags.some(t=>t.id===id);
-  const up=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj).join("、");
-  const weakSub=(tags.find(t=>t.kind==="weak")||{}).subj;
+  const up=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj).slice(0,2).join("、");
+  const weakSub=tags.filter(t=>t.kind==="weak"&&t.subj).map(t=>t.subj).slice(0,2).join("、");
   const strongSub=(tags.find(t=>t.kind==="strong")||{}).subj;
   if(up&&weakSub)return[up+"進步，"+weakSub+"慢慢訂正。",up+"有進步，"+weakSub+"慢慢來。",up+"進步明顯，"+weakSub+"別急。"];
   if(up)return[up+"進步很多，繼續保持。",up+"有進步，穩穩保持。"];
@@ -1365,7 +1369,7 @@ function renderGradeHTML(s){
   const off=new Set(g.off||[]);
   const chips=(g.tags||[]).map(t=>`<button class="tag ${t.kind==="weak"?"w":"s"} ${off.has(t.id)?"":"on"}" onclick="togGrade('${t.id}')">${esc(t.label)}</button>`).join("");
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。</p>
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步與低分科目全列出。產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=2?"":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
   <div class="tags">${chips}</div></div>`;
 }
 
