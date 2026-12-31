@@ -112,7 +112,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
@@ -1261,7 +1261,7 @@ async function importGrades(){
   };
   f.click();
 }
-/* 成績趨勢放「導師具體建議」：30 字內溫柔版，評語只保留肯定、不重複趨勢句 */
+/* 成績趨勢下一步放「導師具體建議」：30 字內溫柔版；一直優秀另外寫進評語本身（見 gradeExcellentCommentFrags） */
 function gradeAdviceOptions(s){
   const tags=gradeTagsOn(s);if(!tags.length)return[];
   const has=id=>tags.some(t=>t.id===id);
@@ -1392,6 +1392,9 @@ function looksAutoAdvice(s){
   const a=(s.a||"").trim();if(!a)return false;
   if(["期許持續精進。","下學期繼續加油，老師會陪你一起努力。"].includes(a))return true;
   if([...gradeShortAdviceOptions(s),...gradeAdviceOptions(s)].includes(a))return true;
+  if(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，老師很看好你。","期許持續精進，挑戰自己。","盼穩步前行，持續成長。"].includes(a))return true;
+  if(/^.+慢慢訂正，會越來越穩。$/.test(a)||/^.+先訂正錯題，慢慢來就好。$/.test(a)||/^.+不用急，一步一步把錯題弄懂。$/.test(a))return true;
+  if(/^.+也進步很多，繼續保持。$/.test(a)||/^.+有往前走，穩穩保持。$/.test(a))return true;
   for(const entry of K)for(const frag of entry.slice(1)){
     if([frag+"。","下學期"+frag+"。","建議"+frag+"。",frag+"，慢慢來就好。","下學期先從這裡開始："+frag+"。"].includes(a))return true;
   }
@@ -1449,6 +1452,39 @@ function gradeAffirmations(nm,formal){
     nm+"這學期有穩下來，學習態度值得肯定。"
   ];
 }
+/* 一直優秀寫進評語本身（不只導師建議）：定性句、點名科目、不寫分數排名；
+   標籤被老師點掉（off）就不寫；只有一次段考的「優秀」不加「一直」 */
+function gradeExcellentCommentFrags(s,formal){
+  const tags=gradeTagsOn(s);
+  const excTags=tags.filter(x=>x.kind==="excellent"&&x.subj);
+  const allTag=tags.find(x=>x.id==="excellent-all");
+  if(!excTags.length&&!allTag)return[];
+  const always=allTag?allTag.label.includes("一直"):excTags.some(x=>x.label.includes("一直"));
+  const adv=always?"一直":"";
+  const multi=!!allTag||excTags.length>1;
+  const subj=allTag?"各科":excTags.slice(0,2).map(x=>x.subj).join("、")+(excTags.length>2?"等科":"");
+  const dou=multi?"都":"";
+  if(allTag)return formal?[
+    "各科"+adv+"表現優秀，值得肯定",
+    always?"整體表現一直優秀，學習態度踏實":"整體表現優秀，學習態度踏實",
+    "各科都"+adv+"保持優秀表現"
+  ]:[
+    "各科都"+adv+"很優秀，穩穩保持",
+    "各科"+adv+"表現優秀，踏實又穩定",
+    always?"整體一直優秀，學習很踏實":"整體表現優秀，學習很踏實",
+    "各科都"+adv+"很穩，表現優秀"
+  ];
+  return formal?[
+    subj+adv+"表現優秀，值得肯定",
+    subj+dou+adv+"表現優異，學習態度踏實",
+    subj+"為強項，"+adv+"保持優秀表現"
+  ]:[
+    subj+dou+adv+"很優秀，穩穩保持",
+    subj+adv+"表現優秀，踏實又穩定",
+    subj+"是強項，"+adv+"表現得很優秀",
+    always?subj+"一直優秀，學習很踏實":subj+"表現優秀，學習很踏實"
+  ];
+}
 function renderGradeHTML(s){
   const g=gradeFor(s);if(!g)return"";
   const off=new Set(g.off||[]);
@@ -1468,7 +1504,7 @@ function renderGradeHTML(s){
     if(shown.length)rankLine=`<p class="hint" style="margin:6px 0 0">🏅 名次變化（只給老師看，不寫進評語）：${esc(shown.join("・"))}</p>`;
   }
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出，並分析各科與總分名次變化。產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=4?"":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出，並分析各科與總分名次變化。一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=4?"":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
   <div class="tags">${chips}</div>${rankLine}</div>`;
 }
 
@@ -1620,6 +1656,7 @@ function gen(silent){
   const targetLen=style==="short"?20+Math.random()*9:style==="mid"?31+Math.random()*10:42+Math.random()*7;
   const frag=(bank,k)=>{const vs=NAT[k]||((bank.find(x=>x[0]==k)||[]).slice(1));return vs.length?rnd(fresh(vs)):null};
   const hasGrade=gradeTagsOn(s).length>0;
+  const excFrags=gradeExcellentCommentFrags(s,formal); /* 一直優秀必須出現在評語裡 */
   /* 稱呼一定要出現在評語開頭：所有開頭句型都以 nm 起始，不用空字串或「你」代替 */
   const openers=formal?[nm+"本學期",nm+"這一學期",nm]:(style==="short"?[nm,nm+"這學期",nm+"這一學期"]:[nm+"這學期",nm+"這一學期下來",nm+"整體來說",nm+"，老師觀察到你",nm]);
   const weakLead=formal?["也期許你，","並盼你，"]:["老師也想鼓勵你，","接下來慢慢來，","下學期一步一步來，","老師相信你，",""];
@@ -1634,7 +1671,12 @@ function gen(silent){
     const pf=sh(prevContinueFrags(s));
     const op=rnd(openers);
     let parts=[];
-    if(pf.length&&Math.random()<0.9){
+    if(excFrags.length){
+      /* 優秀句放評語第一句；中長版再帶延續/具體小事/優點，短版只寫優秀 */
+      parts.push(op+"，"+rnd(fresh(excFrags))+"。");
+      const second=(pf[0]&&Math.random()<0.5)?pf[0]:(ef[0]||pf[0]||sf[0]);
+      if(style!=="short"&&second&&Math.random()<(style==="long"?0.85:0.6))parts.push(second+"。");
+    }else if(pf.length&&Math.random()<0.9){
       /* 延續前任老師的優點/提醒，寫進步；再帶具體小事或目前優點 */
       parts.push(op+"，"+pf[0]+"。");
       if(style!=="short"&&ef[0]&&Math.random()<0.6)parts.push(ef[0]+"。");
@@ -1671,16 +1713,25 @@ function gen(silent){
     const opKey=op.replace(nm,"");
     if(opKey&&usedText.includes(opKey))score-=10;
     if(wf.length&&!t.includes(wf[0].slice(0,8)))score-=60;
+    if(excFrags.length&&!t.includes("優秀"))score-=200; /* 保險：優秀沒進評語的候選句淘汰 */
     if(usedText.includes(t.slice(0,12)))score-=40;
     if(score>bs){bs=score;best=t}
   }
-  if(!best)best=nm+"這學期慢慢累積，老師看見你的努力。";
+  if(!best)best=excFrags.length?nm+"這學期，"+excFrags[0]+"。":nm+"這學期慢慢累積，老師看見你的努力。";
   /* 導師具體建議（最多30字）：成績趨勢優先，其次勾選的建議方向 */
   let ba="",gradeUsed=false;
   if(!keepAdvice){
     /* 重按產生時也避開自己目前的自動建議，換一種說法 */
     ba=gradeAdvice(s,rnd,usedText+(s.aSrc==="auto"?"\n"+(s.a||""):""));
     if(ba)gradeUsed=true;
+    if(excFrags.length&&ba.includes("優秀")){
+      /* 優秀已寫進評語，建議改寫下一步，不和評語重複同一點 */
+      const gt=gradeTagsOn(s);
+      const weakSubs=gt.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
+      const excSubs=gt.filter(x=>x.kind==="excellent"&&x.subj).map(x=>x.subj);
+      const upOther=gt.filter(x=>x.kind==="up"&&x.subj&&!excSubs.includes(x.subj)).map(x=>x.subj).slice(0,2).join("、");
+      ba=weakSubs?rnd([weakSubs+"慢慢訂正，會越來越穩。",weakSubs+"先訂正錯題，慢慢來就好。",weakSubs+"不用急，一步一步把錯題弄懂。"]):upOther?rnd([upOther+"也進步很多，繼續保持。",upOther+"有往前走，穩穩保持。"]):(formal?rnd(["期許持續精進，挑戰自己。","盼穩步前行，持續成長。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，老師很看好你。"]));
+    }
   }
   if(!keepAdvice&&!ba&&prevAdvice(s)){ba=prevAdvice(s)}
   if(!keepAdvice&&!ba){
@@ -1700,7 +1751,7 @@ function gen(silent){
     note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";
-    note=(gradeUsed?"成績趨勢已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
+    note=(excFrags.length?"一直優秀已寫進評語。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
