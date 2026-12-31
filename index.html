@@ -548,7 +548,7 @@ const KC=mk(K,{"學習方法":"設定目標 訂定計畫 做好預習 訂正檢�
 
 const DL=new Set([...SC.filter(c=>["品德態度","人際合作","服務領導","才藝與生活"].includes(c[0])),...WC.filter(c=>["課堂表現","出席與生活","情緒與心態","人際互動"].includes(c[0]))].flatMap(c=>c[1]));
 let st=[],cur=null,tone="lively",cl="given";
-function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:Array.isArray(x.s)?x.s:[],w:Array.isArray(x.w)?x.w:[],k:Array.isArray(x.k)?x.k:[],e:Array.isArray(x.e)?x.e.filter(v=>typeof v==="string"):[],ev:String(x.ev||""),c:String(x.c||""),a:String(x.a||""),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
+function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:Array.isArray(x.s)?x.s:[],w:Array.isArray(x.w)?x.w:[],k:Array.isArray(x.k)?x.k:[],e:Array.isArray(x.e)?x.e.filter(v=>typeof v==="string"):[],ev:String(x.ev||""),prev:String(x.prev||"").slice(0,600),c:String(x.c||""),a:String(x.a||""),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
 function normState(d){st=normStudents(d&&d.st);cur=(Number.isInteger(d&&d.cur)&&d.cur>=0&&d.cur<st.length)?d.cur:(st.length?0:null);tone=(d&&d.tone)||"lively";cl=(d&&d.cl)||"given"}
 try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d)normState(d)}catch(e){}
 function save(){const pill=document.getElementById("savePill");try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}));if(pill){pill.textContent="✓ 已儲存 "+new Date().toLocaleTimeString("zh-TW",{hour12:false});pill.classList.remove("bad")}return true}catch(e){if(pill){pill.textContent="⚠ 儲存失敗，請下載備份";pill.classList.add("bad")}return false}}
@@ -637,6 +637,7 @@ function syncRosterExactlyWithPeerRecords(records, sourceLabel) {
       k: existing ? [...(existing.k || [])] : [],
       e: existing ? [...(existing.e || [])] : [],
       ev: existing ? (existing.ev || "") : "",
+      prev: existing ? (existing.prev || "") : "",
       c: existing ? (existing.c || "") : "",
       a: existing ? (existing.a || "") : "",
       ...(existing && (existing.aSrc === "auto" || existing.aSrc === "hand") ? {aSrc: existing.aSrc} : {})
@@ -923,7 +924,7 @@ function importList(){
   const ls=$("paste").value.split(/\n/).map(x=>x.trim()).filter(Boolean);let n=0;
   ls.forEach((l,i)=>{const p=l.split(/[\s,，\t]+/).filter(Boolean);let no,name;
     if(/^\d+$/.test(p[0])&&p[1]){no=String(Number(p[0]));name=p.slice(1).join("")}else{no=String(st.length+1);name=p.join("")}
-    if(name&&!st.some(x=>x.no===no&&x.name===name)){st.push({no,name,s:[],w:[],k:[],e:[],ev:"",c:"",a:""});n++}});
+    if(name&&!st.some(x=>x.no===no&&x.name===name)){st.push({no,name,s:[],w:[],k:[],e:[],ev:"",prev:"",c:"",a:""});n++}});
   if(n){cur=cur??0;$("paste").value="";$("imp").open=false}
   save();render()}
 function demo(){$("paste").value="1 王小明\n2 李小華\n3 陳美玲\n4 林志偉\n5 張雅婷";importList()}
@@ -1489,6 +1490,62 @@ function togE(label){const s=st[cur];s.e=s.e||[];const i=s.e.indexOf(label);i<0?
 function saveCustomEvent(){const s=st[cur];s.ev=($("evCustom").value||"").trim().slice(0,24);save();render(true)}
 function clearCustomEvent(){const s=st[cur];s.ev="";save();render(true)}
 
+
+/* ===== 之前老師的評語：延續優點與提醒，寫出這學期的進步 =====
+   不是避開重複：前任老師提到的好，寫「還是穩、又更進步」；
+   提醒過的，寫「慢慢改善、比之前好」。辨識不到主題時用通用延續句。 */
+const PREV_THEMES=[
+ {label:"負責任",kind:"s",keys:["負責","交代","幹部","可靠","放心","承擔"],sent:["之前老師說你負責，這學期交代的事還是做得穩","負責這一點一直沒變，事情交給你很放心"]},
+ {label:"樂於助人",kind:"s",keys:["助人","幫忙","熱心","服務","體貼","關心同學"],sent:["之前老師提到的熱心，這學期同學還是常受你幫忙","樂於助人這一點延續得很好，老師都看在眼裡"]},
+ {label:"人際融洽",kind:"s",keys:["人緣","融洽","相處","朋友","隨和","包容"],sent:["和同學相處融洽這一點，這學期還是很穩","之前的好人緣延續下來，班上跟誰都聊得來"]},
+ {label:"學習認真",kind:"s",keys:["認真","專心聽","筆記","複習","預習","主動發問","學習態度"],sent:["學習認真這一點延續下來，上課還是跟得上","之前老師肯定的認真，這學期又更穩了一點"]},
+ {label:"成績進步",kind:"s",keys:["成績","進步","考試表現","分數"],sent:["之前老師提到的進步，這學期還在慢慢往上走","成績一步一步變穩，努力有延續下來"]},
+ {label:"守規矩",kind:"s",keys:["規矩","守時","禮貌","品德","誠實","自律"],sent:["守規矩有禮貌這一點，這學期還是讓老師省心","之前老師放心的地方，這學期依然做得好"]},
+ {label:"開朗活潑",kind:"s",keys:["開朗","活潑","幽默","笑","活力"],sent:["開朗的個性沒變，班上氣氛常被你帶起來","之前老師提到的活力，這學期還是滿滿的"]},
+ {label:"領導合作",kind:"s",keys:["領導","分組","團隊","合作","分配"],sent:["分組時會帶大家做，這一點比之前更成熟","合作這一點延續得好，組員都很信任你"]},
+ {label:"穩重細心",kind:"s",keys:["細心","穩重","沉穩","仔細","耐心"],sent:["做事細心這一點一直都在，很少出狀況","之前老師說你穩重，這學期處理事情更沉得住氣"]},
+ {label:"才藝運動",kind:"s",keys:["運動","體育","才藝","音樂","美術","社團","比賽"],sent:["在喜歡的事情上持續投入，表現越來越亮眼","之前老師提到的專長，這學期又更進步了"]},
+ {label:"表達思考",kind:"s",keys:["表達","報告","上台","想法","邏輯","思考"],sent:["表達清楚這一點延續下來，上台也更穩了","想法有自己的角度，這學期講得更完整"]},
+ {label:"專注",kind:"w",keys:["專注","分心","注意力","放空","上課交談","聊天"],sent:["之前老師提醒的專注，這學期慢慢拉長了","上課專心的時間比之前久，進步看得見"],advice:"上課專注再拉長一點，會越來越跟得上。"},
+ {label:"作業繳交",kind:"w",keys:["作業","繳交","缺交","遲交","功課"],sent:["作業繳交比之前準時，習慣慢慢養成了","之前老師提醒的功課，這學期很少讓人追"],advice:"作業提早一點完成，會越來越從容。"},
+ {label:"時間拖延",kind:"w",keys:["拖延","時間管理","遲到","作息","熬夜","請假"],sent:["做事比之前不拖了，節奏慢慢穩下來","之前老師提醒的作息，這學期有慢慢調整"],advice:"先完成最重要的一件，節奏會越來越穩。"},
+ {label:"粗心檢查",kind:"w",keys:["粗心","檢查","錯題","訂正","基礎"],sent:["粗心的地方慢慢減少，檢查習慣有進步","之前老師提醒的訂正，這學期做得比以前確實"],advice:"寫完多檢查一次，努力會更完整呈現。"},
+ {label:"主動發言",kind:"w",keys:["發言","害羞","內向","不敢","自信"],sent:["比之前更敢開口了，慢慢有自信起來","之前老師期待你多發言，這學期有跨出一步"],advice:"慢慢多分享想法，老師很期待聽你說。"},
+ {label:"情緒人際",kind:"w",keys:["情緒","衝突","吵架","說話","禮貌提醒","插嘴"],sent:["說話比之前溫和，相處慢慢變順了","情緒穩定的時間變長，進步老師有看到"],advice:"先想一想再說，你的話會更被聽見。"},
+ {label:"手機遊戲",kind:"w",keys:["手機","遊戲","3C","沉迷"],sent:["手機使用比之前節制，專注慢慢回來了","之前老師提醒的遊戲時間，這學期有慢慢控制"],advice:"替手機訂小小休息時間，你做得到。"},
+ {label:"整潔自理",kind:"w",keys:["整潔","整理","書包","忘帶","弄丟","自理"],sent:["東西整理比之前有條理，忘帶的次數少了","之前老師提醒的自理，這學期慢慢獨立起來"],advice:"睡前檢查書包，早上會越來越從容。"}
+];
+function prevThemes(s){
+  const txt=String((s&&s.prev)||"");
+  if(!txt.trim())return{s:[],w:[]};
+  const hit=PREV_THEMES.filter(x=>x.keys.some(k=>txt.includes(k)));
+  return{s:hit.filter(x=>x.kind==="s"),w:hit.filter(x=>x.kind==="w")};
+}
+function prevContinueFrags(s){
+  const th=prevThemes(s),out=[];
+  th.s.forEach(x=>out.push(...x.sent));
+  th.w.forEach(x=>out.push(...x.sent));
+  if(!out.length&&String(s.prev||"").trim())out.push("之前老師提到的好，這學期有延續下來","跟之前比起來，狀態又穩了一點");
+  return out;
+}
+function prevAdvice(s){
+  const th=prevThemes(s);
+  return th.w.length?th.w[0].advice:"";
+}
+function prevThemeText(s){
+  const th=prevThemes(s),parts=[];
+  if(th.s.length)parts.push("延續優點："+th.s.map(x=>x.label).join("、"));
+  if(th.w.length)parts.push("提醒進步："+th.w.map(x=>x.label).join("、"));
+  if(!parts.length&&String(s.prev||"").trim())parts.push("已收到，產生時會延續前任老師的觀察");
+  return parts.join("；");
+}
+function renderPrevHTML(s){
+  return `<div class="peerBox" style="background:var(--pks)"><h4><span>🧭 之前老師的評語（選填）</span></h4>
+  <textarea id="prevCm" style="min-height:64px" maxlength="600" oninput="updPrev(this)" placeholder="貼上前任老師寫的評語，產生新評語時會延續他提到的優點與提醒，寫出這學期的進步。">${esc(s.prev||"")}</textarea>
+  <div class="hint" id="prevHint" style="margin-top:4px">${esc(prevThemeText(s))}${s.prev?"":"貼上後自動儲存；上傳名單評語到雲端時會一起同步，備份也包含。"}</div></div>`;
+}
+function updPrev(t){const s=st[cur];if(!s)return;s.prev=t.value.slice(0,600);const h=$("prevHint");if(h)h.textContent=prevThemeText(s)||"貼上後自動儲存；上傳名單評語到雲端時會一起同步，備份也包含。";save()}
+
 function gen(silent){
   const s=st[cur];if(!s)return;
   /* 只有真的編輯過的手寫建議不覆蓋；程式產生（含舊資料未標記）可重按換說法、換成成績句 */
@@ -1518,9 +1575,15 @@ function gen(silent){
     const sf=sh(s.s.filter(k=>!(hasGrade&&k==="成績進步"))).map(k=>frag(S,k)).filter(Boolean);
     const wf=sh(s.w).map(k=>frag(W,k)).filter(Boolean);
     const ef=sh(eventFrags(s)).filter(v=>!usedText.includes(v.slice(0,10)));
+    const pf=sh(prevContinueFrags(s));
     const op=rnd(openers);
     let parts=[];
-    if(ef.length){
+    if(pf.length&&Math.random()<0.9){
+      /* 延續前任老師的優點/提醒，寫進步；再帶具體小事或目前優點 */
+      parts.push(op+"，"+pf[0]+"。");
+      if(style!=="short"&&ef[0]&&Math.random()<0.6)parts.push(ef[0]+"。");
+      else if(style!=="short"&&sf[0]&&Math.random()<(style==="long"?0.8:0.5))parts.push(sf[0]+"。");
+    }else if(ef.length){
       /* 具體事件優先，有畫面；短版只寫事件，中長版再帶一個優點 */
       parts.push(op+"，"+ef[0]+"。");
       if(style!=="short"&&sf[0]&&Math.random()<(style==="long"?0.85:0.55))parts.push(sf[0]+"。");
@@ -1563,6 +1626,7 @@ function gen(silent){
     ba=gradeAdvice(s,rnd,usedText+(s.aSrc==="auto"?"\n"+(s.a||""):""));
     if(ba)gradeUsed=true;
   }
+  if(!keepAdvice&&!ba&&prevAdvice(s)){ba=prevAdvice(s)}
   if(!keepAdvice&&!ba){
     const advTpl=formal?[x=>"建議"+x+"，持續進步。",x=>x+"。"]:[x=>x+"，慢慢來就好。",x=>"下學期"+x+"，老師陪你努力。",x=>x+"，你做得到。",x=>"先從一小步開始："+x+"。"];
     const kf=sh(s.k).map(k=>{const e=K.find(x=>x[0]==k);return e?rnd(fresh(e.slice(1))):null}).filter(Boolean);
@@ -1580,7 +1644,7 @@ function gen(silent){
     note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";
-    note=(gradeUsed?"成績趨勢已放進導師具體建議（"+len(ba)+" 字）。":"")+dupNote;
+    note=(gradeUsed?"成績趨勢已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
@@ -1637,7 +1701,7 @@ function render(keep){
   const s=st[cur],n=[...s.c].length,na=[...(s.a||"")].length;
   ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b><span class="curMark ${s.c.trim()?"done":""}" id="curMark">${s.c.trim()?"✓ 已存，可再改":"未寫"}</span>
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
-  ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}
+  ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}${renderPrevHTML(s)}
   <h3>✨ 優點與表現</h3>${renderEventsHTML(s)}${grp("",SC,"s","s").replace("<h3></h3>","")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
   <div class="row"><label>語氣 <select onchange="tone=this.value;save()"><option value="lively" ${tone=="lively"?"selected":""}>活潑親切（高中老師）</option><option value="humor" ${tone=="humor"?"selected":""}>幽默俏皮</option><option value="cheer" ${tone=="cheer"?"selected":""}>熱血加油</option><option value="gentle" ${tone=="gentle"?"selected":""}>溫柔貼心</option><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="formal" ${tone=="formal"?"selected":""}>簡潔正式</option></select></label>
   <label>稱呼 <select onchange="cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
@@ -1766,7 +1830,7 @@ function saveSyncSettings(){
 }
 async function syncPush(){
  const cfg=getSyncSettings();
- if(!confirm("將名單與評語上傳至雲端並覆蓋雲端舊名單評語？（不含成績趨勢）"))return;
+ if(!confirm("將名單與評語上傳至雲端並覆蓋雲端舊名單評語？（含之前老師的評語，不含成績趨勢）"))return;
  try{const payload={st,cur,tone,cl,updatedAt:new Date().toISOString()};
  const r=await fetch(cfg.url+"/"+encodeURIComponent(cfg.key)+".json",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  if(!r.ok)throw new Error();alert("名單評語上傳完成。其他裝置開本頁按「下載名單評語」即可。");
