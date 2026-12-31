@@ -112,7 +112,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步與低分科目都會列出。成績不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步與低分科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；產生時趨勢放進「導師具體建議」（30 字內），評語不重複寫，不寫分數排名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
@@ -1082,7 +1082,7 @@ function gradeMsgUI(){
       pill.textContent=t;pill.classList.add("ok");
     }else{pill.textContent="尚未匯入成績";pill.classList.remove("ok")}
   }
-  if(m&&has){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），雲端同步已自動開啟。"+(gradeData.v>=2?"":"⚠ 這是舊版趨勢（只挑部分科目），請重新匯入成績 Excel 一次，低分與退步科目才會全部顯示。")}
+  if(m&&has){const n=Object.keys(gradeData.bySeat).length;m.textContent="已匯入成績趨勢 "+n+" 人（共同科目："+(gradeData.subjects||[]).join("、")+"），雲端同步已自動開啟。"+(gradeData.v>=3?"":gradeData.v>=2?"⚠ 這是舊版趨勢（還沒有名次變化），請重新匯入成績 Excel 一次，就會分析各科與總分名次。":"⚠ 這是舊版趨勢（只挑部分科目），請重新匯入成績 Excel 一次，低分、退步科目與名次變化才會全部顯示。")}
   else if(m&&!has)m.textContent="☁️ 雲端同步已自動開啟，匯入後自動上傳，換裝置開頁自動還原。";
 }
 
@@ -1168,10 +1168,20 @@ async function parseGradesXlsx(file){
   if(!exams.length)throw new Error("找不到成績表（需要「座號」與科目欄位）");
   return exams;
 }
+/* 名次分析（只給老師看）：同分同名次（競賽排名）；總分只算共同科目齊全者，避免缺考被誤排 */
+function gradeRanks(exam,subjects){
+  const rankOf=pairs=>{const out={};let prev=null,rank=0;pairs.sort((a,b)=>b[1]-a[1]).forEach(([seat,v],i)=>{if(prev===null||v!==prev){rank=i+1;prev=v}out[seat]=rank});return out};
+  const subj={};
+  subjects.forEach(sub=>{subj[sub]=rankOf(Object.entries(exam.students).filter(([,x])=>x.scores[sub]!=null).map(([seat,x])=>[seat,x.scores[sub]]))});
+  const total=rankOf(Object.entries(exam.students).filter(([,x])=>subjects.every(sub=>x.scores[sub]!=null)).map(([seat,x])=>[seat,subjects.reduce((a,sub)=>a+x.scores[sub],0)]));
+  return{subj,total};
+}
 function buildGradeTrends(exams){
   const first=exams[0],last=exams[exams.length-1];
   const common=first.subjects.filter(s=>last.subjects.includes(s));
   const subjects=common.length?common:last.subjects;
+  const multi=exams.length>1;
+  const firstRanks=gradeRanks(first,subjects),lastRanks=gradeRanks(last,subjects);
   const bySeat={};
   for(const[seat,ls]of Object.entries(last.students)){
     const fs=first.students[seat];
@@ -1187,15 +1197,27 @@ function buildGradeTrends(exams){
     const low=subjects.filter(s=>ls.scores[s]<60);
     /* 待加強＝退步∪低分，依目前分數低到高排（最弱的先寫進建議），同分再比退步幅度；不顯示分數 */
     const weak=[...new Set([...down,...low])].sort((a,b)=>(ls.scores[a]-ls.scores[b])||((deltas[a]||0)-(deltas[b]||0)));
+    /* 名次變化：delta>0 代表名次往前（數字變小）；變化達 3 名才做標籤，明細另列全部 */
+    const rankInfo={total:null,subj:{}};
+    const mkRank=(from,to)=>to==null?null:{from:multi?(from==null?null:from):null,to,delta:(multi&&from!=null)?from-to:null};
+    rankInfo.total=mkRank(firstRanks.total[seat],lastRanks.total[seat]);
+    subjects.forEach(sub=>{const r=mkRank(firstRanks.subj[sub][seat],lastRanks.subj[sub][seat]);if(r)rankInfo.subj[sub]=r});
+    const rankUpSubs=subjects.filter(sub=>rankInfo.subj[sub]&&rankInfo.subj[sub].delta>=3).sort((a,b)=>rankInfo.subj[b].delta-rankInfo.subj[a].delta);
+    const rankDownSubs=subjects.filter(sub=>rankInfo.subj[sub]&&rankInfo.subj[sub].delta<=-3).sort((a,b)=>rankInfo.subj[a].delta-rankInfo.subj[b].delta);
     const tags=[];
     if(exams.length>1&&(avgDelta>=3||up.length>=2))tags.push({id:"up-all",kind:"up",label:"進步明顯"});
+    if(rankInfo.total&&rankInfo.total.delta>=3)tags.push({id:"rank-total-up",kind:"rankup",label:"總分名次進步"+rankInfo.total.delta+"名"});
+    if(rankInfo.total&&rankInfo.total.delta<=-3)tags.push({id:"rank-total-down",kind:"rankdown",label:"總分名次退步"+(-rankInfo.total.delta)+"名"});
     up.forEach(s=>tags.push({id:"up-"+s,kind:"up",subj:s,label:s+"進步"}));
     strong.slice(0,2).forEach(s=>{if(!up.includes(s))tags.push({id:"strong-"+s,kind:"strong",subj:s,label:s+"突出"})});
     weak.forEach(s=>tags.push({id:"weak-"+s,kind:"weak",subj:s,label:s+"待加強"}));
+    /* 各科名次標籤各取變化最大的前 3 科，避免標籤塞滿；完整明細在下方名次列 */
+    rankUpSubs.slice(0,3).forEach(sub=>tags.push({id:"rank-up-"+sub,kind:"rankup",subj:sub,label:sub+"名次進步"+rankInfo.subj[sub].delta+"名"}));
+    rankDownSubs.slice(0,3).forEach(sub=>tags.push({id:"rank-down-"+sub,kind:"rankdown",subj:sub,label:sub+"名次退步"+(-rankInfo.subj[sub].delta)+"名"}));
     if(!tags.length)tags.push({id:"stable",kind:"stable",label:"表現穩定"});
-    bySeat[seat]={name:ls.name,up,down,strong:strong.slice(0,2),weak,avgDelta:Math.round(avgDelta*10)/10,tags,off:[]};
+    bySeat[seat]={name:ls.name,up,down,strong:strong.slice(0,2),weak,avgDelta:Math.round(avgDelta*10)/10,rank:rankInfo,tags,off:[]};
   }
-  return{v:2,subjects,bySeat,exams:exams.map(e=>e.name),importedAt:new Date().toISOString()};
+  return{v:3,subjects,bySeat,exams:exams.map(e=>e.name),importedAt:new Date().toISOString()};
 }
 async function importGrades(){
   const f=document.createElement("input");f.type="file";f.accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -1263,12 +1285,17 @@ function gradeAdviceOptions(s){
       strongSub+"表現亮眼，繼續保持，對自己有信心。",
       strongSub+"是強項，穩穩保持，繼續加油。"
     ];
-  }else if(has("up-all")){
+  }else if(has("up-all")||has("rank-total-up")){
     out=[
       "整體進步不少，繼續保持，會越來越穩。",
       "這次更穩了，踏實複習，繼續往前走。"
     ];
-  }else if(has("stable")){
+  }else if(tags.some(t=>t.kind==="rankup")){
+    out=[
+      "整體有往前走，繼續保持，會越來越穩。",
+      "這次更穩了，踏實複習，繼續往前走。"
+    ];
+  }else if(has("stable")||tags.some(t=>t.kind==="rankdown")){
     out=[
       "表現大致穩定，慢慢累積，會越來越好。",
       "穩穩保持就好，慢慢累積，會更進步。"
@@ -1297,8 +1324,9 @@ function gradeShortAdviceOptions(s){
   if(strongSub&&weakSub)return[strongSub+"很穩，"+weakSub+"慢慢訂正。"];
   if(weakSub)return[weakSub+"慢慢訂正錯題就好。",weakSub+"先補基礎，慢慢來。"];
   if(strongSub)return[strongSub+"表現亮眼，繼續保持。"];
-  if(has("up-all"))return["整體進步，繼續保持。"];
-  if(has("stable"))return["表現穩定，慢慢累積。"];
+  if(has("up-all")||has("rank-total-up"))return["整體進步，繼續保持。"];
+  if(tags.some(t=>t.kind==="rankup"))return["整體有往前走，繼續保持。"];
+  if(has("stable")||tags.some(t=>t.kind==="rankdown"))return["表現穩定，慢慢累積。"];
   return[];
 }
 /* 建議分類：只有使用者真的在建議欄編輯過（aSrc==="hand"）才算手寫；
@@ -1367,10 +1395,24 @@ function gradeAffirmations(nm,formal){
 function renderGradeHTML(s){
   const g=gradeFor(s);if(!g)return"";
   const off=new Set(g.off||[]);
-  const chips=(g.tags||[]).map(t=>`<button class="tag ${t.kind==="weak"?"w":"s"} ${off.has(t.id)?"":"on"}" onclick="togGrade('${t.id}')">${esc(t.label)}</button>`).join("");
+  const chips=(g.tags||[]).map(t=>`<button class="tag ${(t.kind==="weak"||t.kind==="rankdown")?"w":"s"} ${off.has(t.id)?"":"on"}" onclick="togGrade('${t.id}')">${esc(t.label)}</button>`).join("");
+  /* 名次明細只給老師看：評語與導師建議都不寫名次與數字 */
+  let rankLine="";
+  if(g.rank){
+    const fmt=(label,r)=>{
+      if(!r)return"";
+      if(r.from==null)return label+"目前第"+r.to+"名";
+      const d=r.delta>0?"進步"+r.delta+"名":r.delta<0?"退步"+(-r.delta)+"名":"持平";
+      return label+"第"+r.from+"→第"+r.to+"名（"+d+"）";
+    };
+    const parts=[fmt("總分",g.rank.total)];
+    Object.entries(g.rank.subj||{}).sort((a,b)=>((b[1].delta||0)-(a[1].delta||0))).forEach(([sub,r])=>parts.push(fmt(sub,r)));
+    const shown=parts.filter(Boolean);
+    if(shown.length)rankLine=`<p class="hint" style="margin:6px 0 0">🏅 名次變化（只給老師看，不寫進評語）：${esc(shown.join("・"))}</p>`;
+  }
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步與低分科目全列出。產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=2?"":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
-  <div class="tags">${chips}</div></div>`;
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步與低分科目全列出，並分析各科與總分名次變化。產生時趨勢放進「導師具體建議」（30 字內），評語只保留肯定、不重複寫，不寫分數排名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=3?"":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
+  <div class="tags">${chips}</div>${rankLine}</div>`;
 }
 
 /* 具體事件：勾了就寫成有畫面的句子，學生一看就知道是寫他的 */
@@ -1647,11 +1689,12 @@ function normGradeData(data){
    up:Array.isArray(g.up)?g.up:[],down:Array.isArray(g.down)?g.down:[],
    strong:Array.isArray(g.strong)?g.strong:[],weak:Array.isArray(g.weak)?g.weak:[],
    avgDelta:Number(g.avgDelta)||0,
+   rank:(g.rank&&typeof g.rank==="object"&&!Array.isArray(g.rank))?g.rank:null,
    tags:(Array.isArray(g.tags)?g.tags:[]).filter(t=>t&&typeof t==="object"&&t.id&&t.label),
    off:Array.isArray(g.off)?g.off:[]};
  }
  if(!Object.keys(bySeat).length)return null;
- return{subjects:Array.isArray(data.subjects)?data.subjects:[],bySeat,
+ return{v:Number(data.v)||0,subjects:Array.isArray(data.subjects)?data.subjects:[],bySeat,
   exams:Array.isArray(data.exams)?data.exams:[],importedAt:data.importedAt||"",
   cloudAt:data.cloudAt||"",restoredAt:data.restoredAt||""};
 }
