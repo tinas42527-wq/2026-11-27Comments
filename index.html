@@ -547,9 +547,9 @@ const KC=mk(K,{"學習方法":"設定目標 訂定計畫 做好預習 訂正檢�
 "祝福期許":"老師祝福 家長配合"});
 
 const DL=new Set([...SC.filter(c=>["品德態度","人際合作","服務領導","才藝與生活"].includes(c[0])),...WC.filter(c=>["課堂表現","出席與生活","情緒與心態","人際互動"].includes(c[0]))].flatMap(c=>c[1]));
-let st=[],cur=null,tone="lively",cl="given";
+let st=[],cur=null,tone="warm",cl="given";
 function normStudents(a){if(a&&!Array.isArray(a)&&typeof a==="object")a=Object.keys(a).sort((x,y)=>x-y).map(k=>a[k]);if(!Array.isArray(a))return[];return a.filter(x=>x&&typeof x==="object").map((x,i)=>({no:String(x.no??i+1),name:String(x.name||""),s:Array.isArray(x.s)?x.s:[],w:Array.isArray(x.w)?x.w:[],k:Array.isArray(x.k)?x.k:[],e:Array.isArray(x.e)?x.e.filter(v=>typeof v==="string"):[],ev:String(x.ev||""),prev:String(x.prev||"").slice(0,600),c:String(x.c||""),a:String(x.a||""),...(x.aSrc==="auto"||x.aSrc==="hand"?{aSrc:x.aSrc}:{}),...(x.peerData?{peerData:x.peerData}:{})})).filter(x=>x.name)}
-function normState(d){st=normStudents(d&&d.st);cur=(Number.isInteger(d&&d.cur)&&d.cur>=0&&d.cur<st.length)?d.cur:(st.length?0:null);tone=(d&&d.tone)||"lively";cl=(d&&d.cl)||"given"}
+function normState(d){st=normStudents(d&&d.st);cur=(Number.isInteger(d&&d.cur)&&d.cur>=0&&d.cur<st.length)?d.cur:(st.length?0:null);tone=({gentle:"warm",cheer:"warm",humor:"lively"})[d&&d.tone]||(d&&d.tone)||"warm";cl=(d&&d.cl)||"given"}
 try{const d=JSON.parse(localStorage.getItem("cm1")||"null");if(d)normState(d)}catch(e){}
 function save(){const pill=document.getElementById("savePill");try{localStorage.setItem("cm1",JSON.stringify({st,cur,tone,cl}));if(pill){pill.textContent="✓ 已儲存 "+new Date().toLocaleTimeString("zh-TW",{hour12:false});pill.classList.remove("bad")}return true}catch(e){if(pill){pill.textContent="⚠ 儲存失敗，請下載備份";pill.classList.add("bad")}return false}}
 const $=id=>document.getElementById(id);
@@ -957,7 +957,7 @@ const NAT={
 "思考靈活":["想法靈活，常想到別人沒想到的點","腦筋動得快，討論時點子不少","看問題的角度滿特別，有自己的想法"],
 "表達能力":["說話條理清楚，上台也不太怯場","報告時講得很順，重點抓得準","表達滿清楚，跟人溝通沒什麼問題"],
 "閱讀寫作":["喜歡看書，寫起東西也越來越順","文字表達有進步，作文看得出用心","閱讀習慣不錯，詞彙也跟著豐富"],
-"守規矩":["遵守班規校規，很少被提醒","規矩方面讓老師省心，出席也正常","該守的規矩都守得住，很自律"],
+"守規矩":["規矩方面讓老師省心，出席也正常","在規矩方面非常讓老師省心，出席狀況也很正常","該守的規矩都守得住，出席也穩定，很自律"],
 "情緒穩定":["情緒算穩定，遇到事情不太會慌","心情起伏不大，跟人相處很平和","碰到挫折能自己調適，滿成熟"],
 "勇於嘗試":["新事物敢試，不太怕失敗","沒做過的事也願意挑戰，勇氣不錯","機會來了會把握，不會先退縮"],
 "堅持毅力":["遇到困難不太輕易放棄，會撐下去","做事有毅力，訂的目標會慢慢完成","就算不順也繼續努力，這點很難得"],
@@ -1638,13 +1638,61 @@ function renderPrevHTML(s){
 }
 function updPrev(t){const s=st[cur];if(!s)return;s.prev=t.value.slice(0,600);const h=$("prevHint");if(h)h.textContent=prevThemeText(s)||"貼上後自動儲存；上傳名單評語到雲端時會一起同步，備份也包含。";save()}
 
+/* 觀察式提醒：老師看到的慢慢進步（溫暖版兩種、正式版一種），不是未來式建議 */
+const OBS_W={
+"專注力":["上課專心的時間慢慢拉長了","專注力比之前好，慢慢跟得上","專注時間逐漸延長"],
+"作業繳交":["作業繳交比之前準時，慢慢養成習慣","功課很少讓老師追了，有進步","作業繳交漸趨準時，習慣逐步養成"],
+"作息出席":["出席慢慢穩定，作息也有調整","到校時間比之前規律，精神好多了","出席狀況漸趨穩定，作息逐步規律"],
+"時間管理":["時間安排慢慢有條理，不再手忙腳亂","做事先後順序慢慢抓到了","時間規劃漸有條理，處事從容許多"],
+"主動發言":["比之前更敢開口，慢慢有自信","上課願意分享想法的次數變多了","發言意願逐漸提升，表達漸有自信"],
+"情緒管理":["情緒比之前穩定，說話也溫和多了","遇到事情慢慢能先冷靜下來","情緒調適漸有進步，溝通趨於溫和"],
+"手機使用":["手機使用慢慢有節制，專注回來了","滑手機的時間有慢慢控制","手機使用漸能自我節制，專注力有所提升"],
+"基礎觀念":["基礎觀念慢慢補起來，越來越跟得上","不懂的地方會慢慢弄懂，有進步","基礎逐步扎實，學習漸入佳境"],
+"粗心":["粗心的地方慢慢減少，會檢查了","寫完會回頭看一次，進步看得見","檢查習慣逐步養成，粗心情形減少"],
+"考試準備":["考前準備比之前早，比較不慌了","複習慢慢有節奏，考試穩多了","考試準備漸有規劃，表現趨於穩定"],
+"自信不足":["慢慢敢肯定自己，笑容也變多了","比之前有信心，老師看得出來","自信逐步建立，態度漸趨積極"],
+"人際相處":["和同學相處慢慢變自在，朋友也多了","說話會替對方想，相處越來越順","人際互動漸趨融洽，相處日益自在"],
+"整潔秩序":["座位慢慢整理得整齊，看了很舒服","東西有固定位置，找起來方便多了","座位整潔漸有改善，習慣逐步養成"],
+"學習方法":["慢慢找到適合自己的讀書方法","讀書節奏比之前順，效率有進步","學習方法漸趨適切，效率有所提升"],
+"課堂參與":["上課參與慢慢變多，會跟著討論","課堂上越來越投入，不太放空了","課堂參與度逐漸提升，學習趨於投入"],
+"服裝儀容":["服裝整理得整齊，整個人很有精神","儀容比之前整潔，看起來清爽多了","服裝儀容漸趨整潔，精神面貌良好"],
+"上課精神":["上課精神比之前好，比較不打瞌睡","睡飽了上課有活力，進步看得見","上課精神漸有改善，學習狀態提升"],
+"做事拖延":["做事比之前不拖了，會提早動手","事情慢慢提早完成，不再趕最後一刻","拖延情形逐步改善，處事漸趨積極"],
+"恆心不足":["慢慢能堅持下去，不再三分鐘熱度","一件事能做久一點了，進步看得見","恆心逐步培養，堅持度有所提升"],
+"目標不明":["慢慢找到方向，做事比較有目標","對未來開始有想法，老師很替你高興","目標漸趨明確，方向逐步清晰"],
+"分組參與":["分組時慢慢願意分享，也會分擔","和組員配合越來越順，貢獻被看見","分組參與度逐漸提升，合作趨於順暢"],
+"抗壓性":["遇到壓力慢慢能調適，不再慌張","有煩惱會說出來，狀態穩多了","抗壓能力逐步提升，調適漸趨成熟"],
+"生活自理":["東西自己整理得好，忘帶次數少了","生活自理慢慢獨立，不太需要提醒","生活自理能力逐步提升，漸趨獨立"],
+"閱讀不足":["慢慢願意拿起書，閱讀時間變多了","從喜歡的故事開始，讀得越來越順","閱讀習慣逐步養成，文字能力有所進步"],
+"說話禮貌":["說話比之前溫和，大家更喜歡聽你說","會先想一想再說，禮貌進步很多","言語表達漸趨溫和有禮，人際日益融洽"],
+"學習態度":["學習慢慢投入，態度比之前積極","上課越來越認真，進步老師有看到","學習態度漸趨積極，投入程度提升"],
+"沉迷遊戲":["遊戲時間這學期有慢慢控制","在遊戲時間的掌控上看得出慢慢進步","遊戲時間自我控制亦有逐漸進步"],
+"熬夜":["作息慢慢調整，晚上比較早休息","熬夜次數少了，精神好很多","作息漸趨規律，精神狀態有所改善"],
+"經常請假":["出席慢慢穩定，進度也跟得上了","請假次數少了，學習比較連貫","出席漸趨穩定，學習進度逐步跟上"],
+"上課交談":["上課慢慢專心，聊天次數少了","注意力慢慢收回課堂，有進步","上課專注程度逐步提升，交談情形減少"],
+"個性內向":["慢慢敢跟同學打招呼，自在多了","參加小組活動時比較放得開了","人際互動逐步增加，態度漸趨自在"],
+"缺乏動力":["慢慢找回學習動力，狀態回來了","從有興趣的地方開始，越來越投入","學習動力逐步恢復，狀態漸趨積極"],
+"偏科":["吃力的科目慢慢補，信心建立起來了","每一科都慢慢累積，整體越來越穩","弱科逐步加強，整體表現漸趨均衡"],
+"錯題檢討":["錯題會慢慢弄懂，下次比較有把握","訂正做得確實，進步很明顯","錯題檢討漸趨確實，學習成效提升"],
+"考試焦慮":["考試慢慢能平常心，發揮得出來","準備有節奏，考前比較安心了","考試心態漸趨平穩，表現逐步穩定"],
+"忘帶東西":["睡前會檢查書包，忘帶次數少了","東西慢慢準備齊全，早上從容多了","物品準備漸趨齊全，忘帶情形減少"],
+"字跡草率":["字慢慢寫得清楚，用心被看見了","放慢速度後，字跡整齊很多","字跡漸趨工整，書寫態度有所進步"],
+"三分鐘熱度":["喜歡的事慢慢能堅持，成果出現了","一次多堅持一下，成就感累積起來","恆心逐步培養，成果漸趨顯現"],
+"考卷留白":["不會的也先寫想法，慢慢來就好","先寫會的部分，比想像中厲害","作答意願逐步提升，表現漸有進步"],
+"講話太直":["說話前會想對方感受，溫和多了","表達慢慢柔和，大家更願意聽","言語表達漸趨溫和，溝通日益順暢"],
+"愛插嘴":["慢慢能聽別人說完，溝通順多了","等待的耐心進步了，意見更被重視","傾聽習慣逐步養成，溝通趨於順暢"],
+"考前玩手遊":["考前慢慢放下手機，複習安心多了","替自己訂目標，手機控制有進步","考前手機使用漸能節制，複習趨於專心"],
+"死背硬記":["慢慢先理解再背，記得更久了","弄懂意思後，學習順多了","理解能力逐步提升，學習漸入佳境"],
+"容易焦躁":["先深呼吸再處理，慢慢穩下來了","焦躁次數少了，老師看得出來","情緒調適漸有進步，處事趨於沉穩"]
+};
+
 function gen(silent){
   const s=st[cur];if(!s)return;
   /* 只有真的編輯過的手寫建議不覆蓋；程式產生（含舊資料未標記）可重按換說法、換成成績句 */
   const keepAdvice=isHandAdvice(s);
   if(!silent&&s.c&&s.c.trim()&&!confirm(keepAdvice?"重新產生會覆蓋目前評語；手寫的導師建議會保留，確定？":"重新產生會覆蓋目前評語與建議，確定？"))return;
   const rnd=a=>a[Math.floor(Math.random()*a.length)],sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]),len=t=>[...t].length;
-  const formal=tone==="formal";
+  const formal=tone==="formal",warm=tone!=="lively"&&!formal; /* 三風格：warm溫暖鼓勵／lively簡潔流暢／formal正式肯定 */
   const nm=formal?s.name+"同學":(cl=="full"?s.name:cl=="tong"?s.name+"同學":(s.name.length>2?s.name.slice(1):s.name));
   /* 全班已用過的句子，產生時避開，避免整班評語長一樣 */
   const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n");
@@ -1658,15 +1706,20 @@ function gen(silent){
   const hasGrade=gradeTagsOn(s).length>0;
   const excFrags=gradeExcellentCommentFrags(s,formal); /* 一直優秀必須出現在評語裡 */
   /* 稱呼一定要出現在評語開頭：所有開頭句型都以 nm 起始，不用空字串或「你」代替 */
-  const openers=formal?[nm+"本學期",nm+"這一學期",nm]:(style==="short"?[nm,nm+"這學期",nm+"這一學期"]:[nm+"這學期",nm+"這一學期下來",nm+"整體來說",nm+"，老師觀察到你",nm]);
-  const weakLead=formal?["也期許你，","並盼你，"]:["老師也想鼓勵你，","接下來慢慢來，","下學期一步一步來，","老師相信你，",""];
+  /* 觀察式開頭：老師觀察到你／有注意到你，像導師親眼看見一樣 */
+  const openers=formal?[nm+"本學期",nm+"這一學期",nm+"本學期以來"]
+    :warm?(style==="short"?[nm+"，老師觀察到你",nm+"這學期",nm]:[nm+"，老師觀察到你這學期",nm+"，老師觀察到你",nm+"這學期，老師有注意到你",nm+"這一學期下來",nm+"這學期"])
+    :(style==="short"?[nm+"這學期",nm+"這一學期"]:[nm+"這學期",nm+"，老師觀察到你",nm+"這一學期"]);
+  const weakLead=formal?["此外，","同時，"]:warm?["此外，","另外，",""]:["另外，",""];
   /* 結尾避開「越來越穩」等趨勢句用語，避免和導師建議重複 */
-  const closers=formal?["期許持續進步，老師樂見其成。","盼穩步前行，持續成長。"]:["老師會陪你慢慢進步。","下學期一起繼續努力。","你的進步老師都看在眼裡。","慢慢來，你會越來越好。",""];
+  const closers=formal?["期許持續進步。","盼穩步前行。","值得肯定。",""]
+    :warm?["繼續保持喔！","很棒，繼續保持！","老師替你高興，繼續保持喔！","你的進步老師都看在眼裡。",""]
+    :["繼續保持。","老師會陪你慢慢進步。",""];
   let best=null,bs=-Infinity;
   for(let n=0;n<120;n++){
     /* 有成績趨勢時，評語不再寫「成績進步」類句子，趨勢細節只放導師建議 */
     const sf=sh(s.s.filter(k=>!(hasGrade&&k==="成績進步"))).map(k=>frag(S,k)).filter(Boolean);
-    const wf=sh(s.w).map(k=>frag(W,k)).filter(Boolean);
+    const wf=sh(s.w).map(k=>{const o=OBS_W[k];return o?rnd(fresh(formal?[o[2]]:[o[0],o[1]])):frag(W,k)}).filter(Boolean);
     const ef=sh(eventFrags(s)).filter(v=>!usedText.includes(v.slice(0,10)));
     const pf=sh(prevContinueFrags(s));
     const op=rnd(openers);
@@ -1696,7 +1749,7 @@ function gen(silent){
     }else{
       parts.push(op+"慢慢累積，老師看見你的努力。");
     }
-    if(wf.length)parts.push(rnd(weakLead)+wf[0]+"。");
+    if(wf.length)parts.push(rnd(weakLead)+wf[0]+(warm&&Math.random()<0.65?rnd(["，繼續保持喔","，很棒喔","，老師替你高興"]):"")+"。");
     const cl2=rnd(closers);if(cl2&&Math.random()<(style==="short"?0.15:style==="mid"?0.4:0.7))parts.push(cl2);
     let t=parts.join("");
     if(len(t)>MAX){
@@ -1710,6 +1763,8 @@ function gen(silent){
     const lens=parts.map(len),spread=Math.max(...lens)-Math.min(...lens);
     let score=-Math.abs(len(t)-targetLen)*1.4+spread*0.5+(style==="short"?(parts.length===1?6:0):(parts.length>=2&&parts.length<=3?6:0));
     score-=dupPhrases(t,s.name,usedPhrases).length*14;
+    if(warm&&(op.includes("老師觀察到")||op.includes("有注意到")))score+=9;
+    if(warm&&/(繼續保持喔|很棒喔|老師替你高興)/.test(t))score+=7;
     const opKey=op.replace(nm,"");
     if(opKey&&usedText.includes(opKey))score-=10;
     if(wf.length&&!t.includes(wf[0].slice(0,8)))score-=60;
@@ -1810,7 +1865,7 @@ function render(keep){
   <span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}${renderPrevHTML(s)}
   <h3>✨ 優點與表現</h3>${renderEventsHTML(s)}${grp("",SC,"s","s").replace("<h3></h3>","")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
-  <div class="row"><label>語氣 <select onchange="tone=this.value;save()"><option value="lively" ${tone=="lively"?"selected":""}>活潑親切（高中老師）</option><option value="humor" ${tone=="humor"?"selected":""}>幽默俏皮</option><option value="cheer" ${tone=="cheer"?"selected":""}>熱血加油</option><option value="gentle" ${tone=="gentle"?"selected":""}>溫柔貼心</option><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="formal" ${tone=="formal"?"selected":""}>簡潔正式</option></select></label>
+  <div class="row"><label>語氣 <select onchange="tone=this.value;save()"><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵（觀察式）</option><option value="lively" ${tone=="lively"?"selected":""}>簡潔流暢</option><option value="formal" ${tone=="formal"?"selected":""}>正式肯定</option></select></label>
   <label>稱呼 <select onchange="cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
   <button class="p" onclick="gen()">✨ 產生評語（可重按換說法）</button></div>
   <h3>評語內容（日常生活表現，最多 50 字）</h3>
