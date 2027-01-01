@@ -67,6 +67,26 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
 .miniBtn{font-size:11px;padding:3px 8px;border-radius:6px;margin-top:4px;background:var(--acs);color:var(--ac);border-color:var(--ac)}
 .miniBtn.cancel{background:#fff1f2;color:#b42318;border-color:#fda4af}
 .adoptedTag{display:inline-block;font-size:11px;font-weight:700;color:var(--ac);margin-top:4px;margin-right:6px}
+.tagPanel{border:2px solid;border-radius:16px;padding:12px 14px 10px;margin:14px 0}
+.tagPanel.s{border-color:#2f7d5b;background:linear-gradient(180deg,#eaf7f0,#f7fcf9)}
+.tagPanel.w{border-color:#c47a1e;background:linear-gradient(180deg,#fdf3e3,#fffaf2)}
+.tagPanel.k{border-color:#6a5acd;background:linear-gradient(180deg,#f0edfd,#faf9ff)}
+.tagPanelHead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
+.tagPanelHead h3{font-size:18px;margin:0}
+.tagPanel.s h3{color:#1e6b4a}.tagPanel.w h3{color:#9a5a12}.tagPanel.k h3{color:#4c3fa3}
+.tagPanelDesc{font-size:13px;color:var(--mu);margin:2px 0 8px}
+.selCount{font-size:12.5px;font-weight:800;padding:3px 11px;border-radius:99px;background:#fff;border:1px solid var(--bd)}
+.tagPanel .cat{border-top:1px dashed var(--bd);padding:5px 0 3px}
+.tagPanel .ch{font-size:14.5px;font-weight:700;color:var(--tx);padding:5px 2px;width:100%;text-align:left}
+.tagPanel .ch b{color:#fff;background:var(--ac);border-radius:99px;padding:0 8px;font-size:12px}
+.tagPanel.w .ch b{background:#c47a1e}.tagPanel.k .ch b{background:#6a5acd}
+.panelTools button{font-size:12px;min-height:30px;padding:3px 11px}
+.selSummary{border:1.5px dashed var(--bd);border-radius:14px;padding:10px 14px;margin:14px 0 2px;background:rgba(255,255,255,.65)}
+.selSummary b{font-size:14.5px}
+.selLine{margin-top:5px;font-size:13.5px;line-height:1.9}
+.selLine .lab{font-weight:800}
+.selLine .lab.s{color:#1e6b4a}.selLine .lab.w{color:#9a5a12}.selLine .lab.k{color:#4c3fa3}
+@media(max-width:760px){.tagPanel{padding:10px}.tagPanelHead h3{font-size:17px}}
 .confirmBar{margin-top:18px;padding-top:14px;border-top:1px dashed var(--bd);display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap}
 .confirmBar button{min-height:42px;padding:8px 24px;font-size:15px}
 @media(max-width:640px){.confirmBar button{flex:1}}
@@ -1738,8 +1758,9 @@ function dupPhrases(text,name,used){
 }
 function renderEventsHTML(s){
   const sel=s.e||[];
-  const chips=EVENTS.map(x=>`<button class="tag s ${sel.includes(x[0])?"on":""}" onclick="togE('${x[0]}')">${sel.includes(x[0])?"✓ ":""}${x[0]}</button>`).join("");
-  return `<div class="cat"><button class="ch" onclick="flushEditor();SH['ev']=!SH['ev'];render(true)">${SH['ev']?"▸":"▾"} 🎬 具體小事（勾了評語更有畫面）${sel.length||s.ev?` <b>(${sel.length+(s.ev?1:0)})</b>`:""}</button>`+(SH['ev']?"":`<div class="tags">${chips}</div>
+  const chips=EVENTS.map(x=>`<button class="tag s ${sel.includes(x[0])?"on":""}" onclick="togE('${x[0]}')">${x[0]}</button>`).join("");
+  const evCollapsed=SH['ev']===undefined?!(sel.length||s.ev):SH['ev'];
+  return `<div class="cat"><button class="ch" onclick="flushEditor();SH['ev']=${!evCollapsed};render(true)">${evCollapsed?"▸":"▾"} 🎬 好事・具體小事（勾了評語更有畫面）${sel.length||s.ev?` <b>已選 ${sel.length+(s.ev?1:0)}</b>`:""}</button>`+(evCollapsed?"":`<div class="tags">${chips}</div>
   <div class="row" style="margin-top:6px"><input type="text" id="evCustom" value="${esc(s.ev||"")}" oninput="updEv(this)" onchange="updEv(this)" placeholder="自訂事件，如：運動會幫班上加油到最後" style="flex:1;min-width:180px" maxlength="24">
   <button onclick="saveCustomEvent()">加入事件</button>${s.ev?`<button onclick="clearCustomEvent()">清除自訂</button>`:""}</div>`)+`</div>`;
 }
@@ -2087,10 +2108,22 @@ function gen(silent){
 function tog(g,k){flushEditor();const s=st[cur];const a=s[g];const i=a.indexOf(k);i<0?a.push(k):a.splice(i,1);save();render(true)}
 function sel(i){flushEditor();cur=i;note="";save();render()}
 function confirmDraft(){const s=st[cur];if(!s)return;s.ok=true;save();render(true)}
-function grp(title,cats,g,cl){let h=`<h3>${title}</h3>`;
+function grp(cats,g,cl){let h="";
   cats.forEach(c=>{const k=g+c[0],n=c[1].filter(x=>st[cur][g].includes(x)).length;
-    h+=`<div class="cat"><button class="ch" onclick="flushEditor();SH['${k}']=!SH['${k}'];render(true)">${SH[k]?"▸":"▾"} ${c[0]}${n?` <b>(${n})</b>`:""}</button>`+(SH[k]?"":`<div class="tags">`+c[1].map(x=>`<button class="tag ${cl} ${st[cur][g].includes(x)?"on":""}" onclick="tog('${g}','${x}')">${x}</button>`).join("")+`</div>`)+`</div>`});
+    const collapsed=SH[k]===undefined?n===0:SH[k];
+    h+=`<div class="cat"><button class="ch" onclick="flushEditor();SH['${k}']=${!collapsed};render(true)">${collapsed?"▸":"▾"} ${c[0]}${n?` <b>已選 ${n}</b>`:""}</button>`+(collapsed?"":`<div class="tags">`+c[1].map(x=>`<button class="tag ${cl} ${st[cur][g].includes(x)?"on":""}" onclick="tog('${g}','${x}')">${x}</button>`).join("")+`</div>`)+`</div>`});
   return h}
+function setPanelCats(g,open){const cats=g==="s"?SC:g==="w"?WC:KC;cats.forEach(c=>SH[g+c[0]]=!open);if(g==="s")SH.ev=!open;flushEditor();render(true)}
+function tagPanel(title,desc,cats,g,cl,extra){
+  const sel=st[cur][g]||[];
+  const known=new Set(cats.flatMap(c=>c[1]));
+  const legacy=sel.filter(x=>!known.has(x));
+  const legacyHTML=legacy.length?`<div class="cat"><button class="ch">▾ 其他已選（舊資料） <b>已選 ${legacy.length}</b></button><div class="tags">${legacy.map(x=>`<button class="tag ${cl} on" onclick="tog('${g}','${x.replace(/'/g,"\\'")}')">${esc(x)}</button>`).join("")}</div></div>`:"";
+  return `<section class="tagPanel ${cl}"><div class="tagPanelHead"><h3>${title}</h3><span class="selCount">已選 ${sel.length} 個</span><span class="panelTools"><button type="button" onclick="setPanelCats('${g}',true)">展開全部</button> <button type="button" onclick="setPanelCats('${g}',false)">收合</button></span></div><p class="tagPanelDesc">${desc}</p>${extra||""}${grp(cats,g,cl)}${legacyHTML}</section>`}
+function selSummaryHTML(s){
+  const line=(lab,cl,arr)=>`<div class="selLine"><span class="lab ${cl}">${lab}：</span>${arr&&arr.length?arr.map(esc).join("、"):"（尚未勾選）"}</div>`;
+  const ev=[...(s.e||[]),...(s.ev?[s.ev]:[])];
+  return `<div class="selSummary"><b>📌 目前已選（產生評語會用這些）</b>${line("✅ 優點・好事","s",[...ev,...(s.s||[])])}${line("🌱 缺點・待加強","w",s.w)}${line("🎯 建議・下一步","k",s.k)}</div>`}
 
 function renderPeerReferenceHTML(s) {
   if (!s.peerData) return "";
@@ -2153,7 +2186,10 @@ function render(keep){
   renderedFor=studentKey(s);
   ed.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px"><b style="font-size:18px">${esc(s.no)} 號 ${esc(s.name)}</b><span class="curMark ${mark.cls}" id="curMark">${mark.curLabel}</span><span><button onclick="go(-1)">← 上一位</button> <button onclick="go(1)">下一位 →</button></span></div>
   ${renderPeerReferenceHTML(s)}${renderGradeHTML(s)}${renderPrevHTML(s)}
-  <h3>✨ 優點與表現</h3>${renderEventsHTML(s)}${grp("",SC,"s","s").replace("<h3></h3>","")}${grp("🌱 待加強",WC,"w","w")}${grp("🎯 導師建議方向",KC,"k","k")}
+  ${selSummaryHTML(s)}
+  ${tagPanel("✅ 優點（好表現・好事）","勾學生做得好的地方；產生評語會先肯定這些。",SC,"s","s",renderEventsHTML(s))}
+  ${tagPanel("🌱 缺點・待加強（要提醒的地方）","勾需要提醒、慢慢改進的地方；標籤名稱是「方面」，勾了就代表這方面待加強。",WC,"w","w")}
+  ${tagPanel("🎯 建議・下一步（導師建議方向）","勾希望學生下學期怎麼做；會寫進「導師具體建議」。",KC,"k","k")}
   <div class="row"><label>語氣 <select onchange="flushEditor();tone=this.value;save()"><option value="warm" ${tone=="warm"?"selected":""}>溫暖鼓勵</option><option value="lively" ${tone=="lively"?"selected":""}>簡潔流暢</option><option value="formal" ${tone=="formal"?"selected":""}>正式肯定</option></select></label>
   <label>稱呼 <select onchange="flushEditor();cl=this.value;save()"><option value="given" ${cl=="given"?"selected":""}>名字（去姓）</option><option value="full" ${cl=="full"?"selected":""}>全名</option><option value="tong" ${cl=="tong"?"selected":""}>全名＋同學</option></select></label>
   <button class="p" onclick="gen()">✨ 產生評語（可重按換說法）</button></div>
