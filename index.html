@@ -138,7 +138,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名；25 分以下或多科不及格會標警示並直接提醒。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名；25 分以下或多科不及格會標警示並直接提醒，負面提醒會配一句正向成績平衡，除非 4 科不及格或總分倒數 5 名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
@@ -1752,7 +1752,7 @@ function renderGradeHTML(s){
   const alertInfo=gradeAlertInfo(s);
   const alertLine=alertInfo.active?`<p class="hint" style="margin:6px 0 0;color:#b42318;font-weight:700">⚠ 直接提醒（只給老師看）：${esc(alertInfo.critical.length?alertInfo.critical.join("、")+"在25分以下":"")}${alertInfo.critical.length&&alertInfo.many?"；":""}${alertInfo.many?"多科不及格（"+esc(alertInfo.fail.join("、"))+"）":""}。產生評語與導師建議會誠懇提醒，不寫分數；點警示標籤可取消。</p>`:"";
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出，並分析各科與總分名次變化。一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名；25 分以下或多科不及格會直接提醒。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=5?"":gradeData&&gradeData.v>=4?"⚠ 這是舊版趨勢，還沒有25分以下／多科不及格警示，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出，並分析各科與總分名次變化。一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名；25 分以下或多科不及格會直接提醒，負面提醒會配一句正向成績平衡，除非4科不及格或總分倒數5名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=5?"":gradeData&&gradeData.v>=4?"⚠ 這是舊版趨勢，還沒有25分以下／多科不及格警示，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
   <div class="tags">${chips}</div>${alertLine}${rankLine}</div>`;
 }
 
@@ -2028,6 +2028,43 @@ function gradeTrendCommentFrags(s,formal){
   if(tags.some(x=>x.id==="up-all"))out.push(formal?"整體進步看得見，狀態越來越穩":"整體進步看得見，狀態越來越穩");
   return out;
 }
+/* 負面成績平衡例外：4科以上不及格，或總分落在班級倒數5名，才不強制配正向成績。
+   名次只用來判斷例外，永遠不寫進評語；舊資料可由全班總分名次推算人數，不必重新匯入。 */
+function gradeSevereInfo(s){
+  const g=gradeFor(s);
+  if(!g)return{failCount:0,totalRank:null,rankedCount:0,bottom5:false,severe:false};
+  const failCount=Array.isArray(g.fail)?g.fail.length:0;
+  const entries=gradeData&&gradeData.bySeat?Object.values(gradeData.bySeat):[];
+  const ranks=entries.map(x=>x&&x.rank&&x.rank.total?Number(x.rank.total.to):NaN).filter(Number.isFinite);
+  const totalRank=g.rank&&g.rank.total&&Number.isFinite(Number(g.rank.total.to))?Number(g.rank.total.to):null;
+  const bottom5=totalRank!=null&&((entries.length>0&&entries.length<=5)||(ranks.length>=5&&totalRank>ranks.length-5));
+  return{failCount,totalRank,rankedCount:ranks.length,bottom5,severe:failCount>=4||bottom5};
+}
+/* 負面提醒旁邊的正向成績句：優先寫實際進步科目，短句方便塞進50字；
+   老師把正向標籤全點掉就尊重取消，不另外硬湊。 */
+function gradePositiveBalanceFrags(s,formal){
+  const g=gradeFor(s);if(!g)return[];
+  const tags=gradeTagsOn(s),raw=g.tags||[];
+  const isPositive=t=>t.kind==="up"||t.kind==="strong"||t.kind==="rankup";
+  if(raw.some(isPositive)&&!tags.some(isPositive))return[];
+  const out=[];
+  const up=tags.filter(x=>x.kind==="up"&&x.subj).map(x=>x.subj);
+  const strong=tags.filter(x=>x.kind==="strong"&&x.subj).map(x=>x.subj);
+  if(up.length){const u=up.slice(0,2).join("、");out.push(u+"進步很多",u+"有進步，努力看得見",u+"慢慢追上來了")}
+  if(strong.length){const u=strong.slice(0,2).join("、");out.push(u+"表現亮眼",u+"是你的強項")}
+  if(tags.some(x=>x.id==="up-all"))out.push("整體進步看得見","整體有往前走");
+  else if(tags.some(x=>x.id==="rank-total-up"))out.push("整體有往前走");
+  const rankUp=tags.filter(x=>x.kind==="rankup"&&x.subj).map(x=>x.subj);
+  if(rankUp.length)out.push(rankUp.slice(0,2).join("、")+"有往前走");
+  if(!out.length&&Number(g.avgDelta)>0)out.push("整體比之前往前一點");
+  if(!out.length&&g.rank&&g.rank.total&&gradeData&&Array.isArray(gradeData.subjects)){
+    const notStable=new Set([...(g.weak||[]),...(g.fail||[]),...(g.down||[])]);
+    const stable=gradeData.subjects.filter(x=>!notStable.has(x));
+    if(stable.length)out.push(stable.slice(0,2).join("、")+"還算穩");
+    else if((g.fail||[]).length<gradeData.subjects.length)out.push("其他科還守得住");
+  }
+  return [...new Set(out)];
+}
 function gen(silent){
   if(!silent)flushEditor();
   const s=st[cur];if(!s)return;
@@ -2052,6 +2089,9 @@ function gen(silent){
   const peerFragsAll=peerHighlightFrags(s);
   const trendFragsAll=gradeTrendCommentFrags(s,formal);
   const alertFrags=gradeAlertCommentFrags(s,formal); /* 25分以下/多科不及格必須直接提醒 */
+  const severeGrade=gradeSevereInfo(s); /* 4科不及格或總分倒數5名：不強制正向平衡 */
+  const positiveBalanceFrags=gradePositiveBalanceFrags(s,formal);
+  const needPositiveBalance=!!(alertFrags.length&&!excFrags.length&&!severeGrade.severe&&positiveBalanceFrags.length);
   const noConcrete=!eventFrags(s).length&&!prevContinueFrags(s).length; /* 沒具體觀察：用互評＋趨勢拼 */
   /* 稱呼一定要出現在評語開頭：所有開頭句型都以 nm 起始，不用空字串或「你」代替 */
   /* 直接寫內容，不用觀察套句開頭 */
@@ -2081,8 +2121,9 @@ function gen(silent){
       if(alertPart)parts.push(alertPart);
       else{const second=ef[0]||pf[0]||peerF[0]||sf[0];
       if(second&&(ef[0]&&second===ef[0]||noConcrete&&peerF[0]&&second===peerF[0]||style!=="short"&&Math.random()<(style==="long"?0.9:0.75)))parts.push(second+"。")}
-    }else if(noConcrete&&(peerF.length||trendF.length)){
-      /* 沒具體觀察：互評閃光點＋趨勢進步/突出拼成有內容的評語 */
+    }else if(noConcrete&&(peerF.length||trendF.length)&&!(needPositiveBalance&&sf.length)){
+      /* 沒具體觀察：互評閃光點＋趨勢進步/突出拼成有內容的評語；
+         但負面平衡時若有勾優點，先寫優點再插入短正向句，避免優點被趨勢句擠掉 */
       const first=peerF[0]||trendF[0];
       parts.push(op+"，"+first+"。");
       const second=peerF[0]&&trendF[0]?trendF[0]:(sf[0]||peerF[1]);
@@ -2108,13 +2149,27 @@ function gen(silent){
       parts.push(op+rnd(["慢慢累積，狀態越來越穩。","一步一步來，進步看得見。","整體表現穩定，繼續保持。"]));
     }
     if(alertPart&&!parts.includes(alertPart))parts.push(alertPart);
+    let positivePart="";
+    if(needPositiveBalance&&!positiveBalanceFrags.some(f=>parts.join("").includes(f))){
+      positivePart=rnd(fresh(positiveBalanceFrags))+"。";
+      const ai=parts.indexOf(alertPart);
+      if(ai>=0)parts.splice(ai,0,positivePart);else parts.push(positivePart);
+    }
     if(wf.length)parts.push(rnd(weakLead)+wf[0]+(warm&&Math.random()<0.4?rnd(["，這樣就很好","，有進步了","，慢慢來就好"]):"")+"。");
     const cl2=alertPart?"":rnd(closers);if(cl2&&Math.random()<(style==="short"?0.15:style==="mid"?0.4:0.7))parts.push(cl2);
     let t=parts.join("");
     if(len(t)>MAX){
-      /* 太長就先拿掉結尾句、再拿掉第二個優點，保留觀察＋提醒 */
-      t=parts.filter(p=>p!==cl2).join("");
-      if(len(t)>MAX&&parts.length>2)t=alertPart?[parts[0],alertPart].filter((x,i,a)=>x&&a.indexOf(x)===i).join(""):[parts[0],parts[parts.length-(wf.length?1:0)]].filter(Boolean).join("");
+      /* 太長就先拿掉結尾句、再拿掉第二個優點；負面提醒的正向平衡不能被裁掉 */
+      parts=parts.filter(p=>p!==cl2);t=parts.join("");
+      if(len(t)>MAX&&parts.length>2){
+        parts=needPositiveBalance&&positivePart?[parts[0],positivePart,alertPart].filter((x,i,a)=>x&&a.indexOf(x)===i)
+          :alertPart?[parts[0],alertPart].filter((x,i,a)=>x&&a.indexOf(x)===i)
+          :[parts[0],parts[parts.length-(wf.length?1:0)]].filter(Boolean);
+        t=parts.join("");
+      }
+      if(len(t)>MAX&&needPositiveBalance&&positivePart){
+        parts=[nm+"這學期，"+positivePart,alertPart];t=parts.join("");
+      }
       if(len(t)>MAX)continue;
     }
     if(!t.startsWith(nm))continue; /* 保險：稱呼沒在開頭的候選句直接淘汰 */
@@ -2133,6 +2188,9 @@ function gen(silent){
     if(wf.length&&!t.includes(wf[0].slice(0,8)))score-=60;
     if(excFrags.length&&!t.includes("優秀"))score-=200; /* 保險：優秀沒進評語的候選句淘汰 */
     if(alertPart&&!t.includes(alertPart.slice(0,8)))score-=300; /* 保險：直接提醒沒進評語的候選句淘汰 */
+    if(needPositiveBalance)score+=positiveBalanceFrags.some(f=>t.includes(f))?35:-500; /* 負面成績必須配正向成績，例外已在 needPositiveBalance 排除 */
+    if(needPositiveBalance&&(sf[0]&&t.includes(sf[0].slice(0,8))||ef[0]&&t.includes(ef[0].slice(0,8))||pf[0]&&t.includes(pf[0].slice(0,8))))score+=25; /* 平衡時也保留原本優點/具體事 */
+    if(needPositiveBalance&&gradeAlertInfo(s).subs.some(x=>t.includes(x)))score+=12; /* 負面科目點名，平衡對照更清楚 */
     if(noConcrete&&peerF.length&&t.includes(peerF[0].slice(0,8)))score+=25; /* 沒具體觀察時互評拼入加分 */
     if(noConcrete&&trendF.length&&t.includes(trendF[0].slice(0,6)))score+=15;
     if(excFrags.length&&parts.length<2&&!wf.length)score-=80; /* 只寫優秀一句太單薄、沒誠意，淘汰 */
@@ -2141,7 +2199,14 @@ function gen(silent){
     else if(prevC)score-=dupPhrases(t,s.name,keyPhrases(prevC,s.name)).length*35; /* 與目前版共用詞組越多扣越多，逼出不同說法 */
     if(score>bs){bs=score;best=t}
   }
-  if(!best)best=alertFrags.length?nm+"這學期，"+alertFrags[0]+"。":excFrags.length?nm+"這學期，"+excFrags[0]+"。":nm+"這學期一步一步來，進步看得見。";
+  if(!best){
+    if(needPositiveBalance){
+      const pos=[...positiveBalanceFrags].sort((a,b)=>len(a)-len(b))[0];
+      const al=[...alertFrags].sort((a,b)=>len(a)-len(b))[0];
+      best=nm+"這學期，"+pos+"。"+al+"。";
+      if(len(best)>MAX)best=nm+"，"+pos+"。"+al+"。";
+    }else best=alertFrags.length?nm+"這學期，"+alertFrags[0]+"。":excFrags.length?nm+"這學期，"+excFrags[0]+"。":nm+"這學期一步一步來，進步看得見。";
+  }
   if(prevC&&best===prevC){
     /* 句庫太小時的保險：換開頭或結尾，保證重按看得出換了說法 */
     const alts=[best.replace(nm+"這一學期下來",nm+"這學期"),best.replace(nm+"這學期",nm+"這一學期"),best.replace(/。$/,"，繼續保持。"),best.replace(/，繼續保持。$/,"。"),best.replace(/。$/,"，慢慢累積。")];
@@ -2187,7 +2252,7 @@ function gen(silent){
     note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";s.adopt=undefined;
-    note=(alertFrags.length?"25分以下／多科不及格已在評語與建議直接提醒。":"")+(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
+    note=(alertFrags.length?"25分以下／多科不及格已在評語與建議直接提醒。":"")+(needPositiveBalance?"負面提醒已配一句正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），未強制加正向平衡。":"")+(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
