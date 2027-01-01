@@ -1503,6 +1503,10 @@ function gradeAdviceOptions(s){
     ];
     return out.filter(x=>[...x].length<=MAXA);
   }
+  /* 老師勾了學業缺點時，即使成績標籤優秀/進步，建議先補基礎，不直接叫挑戰難題 */
+  if(!weakSub&&(s.w||[]).some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度"].includes(w))){
+    return["先把基礎一步一步補穩，慢慢來。","不懂就當天問，問題別留過夜。","每天固定複習一點，節奏慢慢穩。"].filter(x=>[...x].length<=MAXA);
+  }
   if(excAll&&weakSub){
     out=[
       weakSub+"把錯題弄懂就好，不用急。",
@@ -1582,7 +1586,12 @@ function gradeAdviceOptions(s){
       "整體有往前走，繼續保持，會越來越穩。",
       "這次更穩了，踏實複習，繼續往前走。"
     ];
-  }else if(has("stable")||tags.some(t=>t.kind==="rankdown")){
+  }else if(tags.some(t=>t.kind==="rankdown")){
+    out=[
+      "先把複習節奏找回來，一步一步穩住。",
+      "每天固定複習一點，慢慢把狀態拉回來。"
+    ];
+  }else if(has("stable")){
     out=[
       "表現大致穩定，慢慢累積，會越來越好。",
       "穩穩保持就好，慢慢累積，會更進步。"
@@ -1614,7 +1623,8 @@ function gradeShortAdviceOptions(s){
   const exc=excSubs.slice(0,2).join("、");
   const alert=gradeAlertInfo(s);
   if(alert.active){const as=gradeAlertSubjText(alert.subs);return alert.many?["先挑一科開始，每天弄懂一小段。","錯題一題一題訂正，不懂就問。"]:[as+"先補基本觀念，別累積問題。",as+"錯題當天弄懂，不懂就問。"]}
-  if(has("excellent-all")&&weakSub)return["各科一直優秀，"+weakSub+"慢慢訂正。"];
+  if(!weakSub&&(s.w||[]).some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度"].includes(w)))return["先把基礎一步一步補穩，慢慢來。"];
+  if(has("excellent-all")&&weakSub)return[(exc||"幾科")+"一直優秀，"+weakSub+"慢慢訂正。"];
   if(exc&&weakSub)return[exc+"一直優秀，"+weakSub+"慢慢訂正。",exc+"很優秀，"+weakSub+"慢慢來。"];
   if(has("excellent-all"))return["各科一直很優秀，繼續保持。"];
   if(exc)return[exc+"一直很優秀，繼續保持。",exc+"一直優秀，穩穩保持。"];
@@ -1625,7 +1635,8 @@ function gradeShortAdviceOptions(s){
   if(strongSub)return[strongSub+"表現亮眼，繼續保持。"];
   if(has("up-all")||has("rank-total-up"))return["整體進步，繼續保持。"];
   if(tags.some(t=>t.kind==="rankup"))return["整體有往前走，繼續保持。"];
-  if(has("stable")||tags.some(t=>t.kind==="rankdown"))return["表現穩定，慢慢累積。"];
+  if(tags.some(t=>t.kind==="rankdown"))return["先把複習節奏找回來，慢慢穩住。"];
+  if(has("stable"))return["表現穩定，慢慢累積。"];
   return[];
 }
 /* 建議分類：只有使用者真的在建議欄編輯過（aSrc==="hand"）才算手寫；
@@ -1647,7 +1658,7 @@ function regenAdvice(){
   flushEditor();
   const s=st[cur];if(!s)return;
   const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n")+"\n"+(s.a||"");
-  const ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText);
+  const ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText,s.c||"");
   if(!ba){alert("這位學生目前沒有成績趨勢句可產生，請先匯入成績或勾選趨勢標籤。");return}
   s.a=ba;s.aSrc="auto";s.adopt=undefined;
   note="導師建議已重新產生，含成績趨勢句（"+[...ba].length+" 字）。";
@@ -1707,10 +1718,12 @@ function gradeExcellentCommentFrags(s,formal){
   if(!excTags.length&&!allTag)return[];
   const always=allTag?allTag.label.includes("一直"):excTags.some(x=>x.label.includes("一直"));
   const adv=always?"一直":"";
-  const multi=!!allTag||excTags.length>1;
-  const subj=allTag?"各科":excTags.slice(0,2).map(x=>x.subj).join("、")+(excTags.length>2?"等科":"");
+  const hasWeakOrAlert=tags.some(x=>x.kind==="weak"||x.kind==="alert"||x.kind==="rankdown");
+  const multi=excTags.length>1;
+  const subj=excTags.length?excTags.slice(0,2).map(x=>x.subj).join("、")+(excTags.length>2?"等科":""):"幾科";
   const dou=multi?"都":"";
-  if(allTag)return formal?[
+  /* 有弱科/警示時只點名優秀科目，不寫「各科都優秀／整體優秀」，免得和弱科提醒矛盾 */
+  if(allTag&&!hasWeakOrAlert)return formal?[
     "各科都"+adv+"很優秀，每次段考都維持水準",
     always?"整體一直優秀，學得很踏實、很少失常":"整體表現優秀，學得很踏實",
     "各科都"+adv+"很穩，優秀又穩定"
@@ -2021,9 +2034,14 @@ function gradeAlertCommentFrags(s,formal){
 /* 趨勢進步/突出寫進評語（優秀另有 gradeExcellentCommentFrags）：寫怎麼進步，不寫分數名次 */
 function gradeTrendCommentFrags(s,formal){
   const tags=gradeTagsOn(s),out=[];
-  const up=tags.filter(x=>x.kind==="up"&&x.subj).map(x=>x.subj);
-  const strong=tags.filter(x=>x.kind==="strong"&&x.subj).map(x=>x.subj);
+  const alertSubs=new Set(gradeAlertInfo(s).subs);
+  const upAll=tags.filter(x=>x.kind==="up"&&x.subj).map(x=>x.subj);
+  const up=upAll.filter(x=>!alertSubs.has(x));
+  const upAlert=upAll.filter(x=>alertSubs.has(x));
+  const strong=tags.filter(x=>x.kind==="strong"&&x.subj&&!alertSubs.has(x.subj)).map(x=>x.subj);
   if(up.length){const u=up.slice(0,2).join("、");out.push(...(formal?[u+"進步很多，有下功夫",u+"慢慢追上來了，努力有了成果",u+"越學越順，進步看得見"]:[u+"進步很多，有下功夫",u+"慢慢追上來了，努力有了成果",u+"這學期往前走了一大步",u+"越學越順，進步看得見"]))}
+  /* 進步但仍在警示的科目只說有往前走，不說進步很多/越學越順，免得和吃力提醒打架 */
+  if(upAlert.length){const u=upAlert.slice(0,2).join("、");out.push(u+"比之前有往前走",u+"比之前好一點")}
   if(strong.length){const u=strong.slice(0,2).join("、");out.push(...(formal?[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]:[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]))}
   if(tags.some(x=>x.id==="up-all"))out.push(formal?"整體進步看得見，狀態越來越穩":"整體進步看得見，狀態越來越穩");
   return out;
@@ -2048,9 +2066,13 @@ function gradePositiveBalanceFrags(s,formal){
   const isPositive=t=>t.kind==="up"||t.kind==="strong"||t.kind==="rankup";
   if(raw.some(isPositive)&&!tags.some(isPositive))return[];
   const out=[];
-  const up=tags.filter(x=>x.kind==="up"&&x.subj).map(x=>x.subj);
-  const strong=tags.filter(x=>x.kind==="strong"&&x.subj).map(x=>x.subj);
+  const alertSubs=new Set(gradeAlertInfo(s).subs);
+  const upAll=tags.filter(x=>x.kind==="up"&&x.subj).map(x=>x.subj);
+  const up=upAll.filter(x=>!alertSubs.has(x));
+  const upAlert=upAll.filter(x=>alertSubs.has(x));
+  const strong=tags.filter(x=>x.kind==="strong"&&x.subj&&!alertSubs.has(x.subj)).map(x=>x.subj);
   if(up.length){const u=up.slice(0,2).join("、");out.push(u+"進步很多",u+"有進步，努力看得見",u+"慢慢追上來了")}
+  if(upAlert.length){const u=upAlert.slice(0,2).join("、");out.push(u+"比之前有往前走",u+"比之前好一點")}
   if(strong.length){const u=strong.slice(0,2).join("、");out.push(u+"表現亮眼",u+"是你的強項")}
   if(tags.some(x=>x.id==="up-all"))out.push("整體進步看得見","整體有往前走");
   else if(tags.some(x=>x.id==="rank-total-up"))out.push("整體有往前走");
@@ -2061,7 +2083,6 @@ function gradePositiveBalanceFrags(s,formal){
     const notStable=new Set([...(g.weak||[]),...(g.fail||[]),...(g.down||[])]);
     const stable=gradeData.subjects.filter(x=>!notStable.has(x));
     if(stable.length)out.push(stable.slice(0,2).join("、")+"還算穩");
-    else if((g.fail||[]).length<gradeData.subjects.length)out.push("其他科還守得住");
   }
   return [...new Set(out)];
 }
@@ -2083,16 +2104,106 @@ function gen(silent){
   const styleRoll=Math.random();
   const style=formal?(styleRoll<0.35?"short":styleRoll<0.8?"mid":"long"):(styleRoll<0.3?"short":styleRoll<0.75?"mid":"long");
   const targetLen=style==="short"?20+Math.random()*9:style==="mid"?31+Math.random()*10:42+Math.random()*7;
-  const frag=(bank,k)=>{const vs=NAT[k]||((bank.find(x=>x[0]==k)||[]).slice(1));return vs.length?rnd(fresh(vs)):null};
   const hasGrade=gradeTagsOn(s).length>0;
   const excFrags=gradeExcellentCommentFrags(s,formal); /* 一直優秀必須出現在評語裡 */
-  const peerFragsAll=peerHighlightFrags(s);
   const trendFragsAll=gradeTrendCommentFrags(s,formal);
   const alertFrags=gradeAlertCommentFrags(s,formal); /* 25分以下/多科不及格必須直接提醒 */
   const severeGrade=gradeSevereInfo(s); /* 4科不及格或總分倒數5名：不強制正向平衡 */
   const positiveBalanceFrags=gradePositiveBalanceFrags(s,formal);
   const needPositiveBalance=!!(alertFrags.length&&!excFrags.length&&!severeGrade.severe&&positiveBalanceFrags.length);
-  const noConcrete=!eventFrags(s).length&&!prevContinueFrags(s).length; /* 沒具體觀察：用互評＋趨勢拼 */
+  /* 全面防矛盾：成績警示、勾選的缺點、弱科，都不能和優點句互相打架。
+     成績已需直接提醒時不再選「學業高手」句；樂於助人、認真、負責等其他優點照常可用。
+     成績資料本身算出的進步/優秀句已點名科目，不受此過濾影響。 */
+  const poorGrades=alertFrags.length>0;
+  const weakSet=new Set(s.w||[]);
+  const gradeTagsNow=gradeTagsOn(s);
+  const weakGradeSubs=new Set(gradeTagsNow.filter(x=>(x.kind==="weak"||x.kind==="alert")&&x.subj).map(x=>x.subj));
+  const academicExpertTags=new Set(["成績進步","學習效率","考試表現","數理專長","語文專長","英語能力","邏輯思考","解題技巧","知識面廣","善於歸納","思考靈活","課堂表現","進步幅度"]);
+  const academicExpertText=t=>/功課不懂|教同學|講題|解題|題目不懂|考試範圍|小老師|補筆記|筆記[^。]*借同學|跟上進度|上課[^。]*跟得上|作業很少出狀況|理解力好|吸收快|學習效率|成績自然穩|基礎打得穩|基礎扎實|觀念清楚|知識面|懂得比課本|筆記一看就懂|反應快|邏輯清楚|思考有邏輯|想法清楚|常提出好點子|提問有深度|愛思考|聰明|數理|數學理科|語文[^。]*強項|國英[^。]*穩|英文[^。]*強項|考試[^。]*(心態[^。]*穩|發揮|表現[^。]*穩)|大小考[^。]*穩|成績維持|比賽[^。]*好成績|進步還在延續|成績一步一步變穩/.test(String(t||""));
+  /* 優點標籤與缺點標籤正面衝突時，優點不選，改用其他優點（缺點句本身已寫慢慢進步） */
+  const strengthWeakConflicts={
+    "準時到校":["遲到次數多","作息出席"],"會檢查答案":["粗心","考試漏寫題目"],"聽得進建議":["不太聽得進建議"],
+    "做事有始有終":["做事拖延","報告拖到最後","三分鐘熱度","恆心不足"],"主動整理座位":["東西常亂放","整潔秩序"],
+    "會分配工作":["分組參與"],"敢說出想法":["主動發言","個性內向","自信不足"],
+    "記得帶齊東西":["忘帶東西","物品常弄丟","缺交資料","生活自理"],"會自己訂正":["訂正只抄答案","錯題檢討"],
+    "學習認真":["缺乏動力","學習態度","考前才開始讀","上課容易放空"],"自主學習":["缺乏動力","缺乏預習","考前才開始讀","學習方法"],
+    "負責任":["作業常遲交","作業繳交","做事拖延","缺交資料","報告拖到最後"],
+    "班級服務":["少參與活動","分組參與"],"幹部表現":["少參與活動","分組參與"],
+    "人際融洽":["人際相處","跟同學容易吵架","言語衝突"],"開朗活潑":["個性內向","少參與活動"],
+    "穩重細心":["粗心","東西常亂放","容易焦躁"],"領導力":["分組參與","主動發言"],
+    "團隊合作":["分組參與","跟同學容易吵架","言語衝突"],"社團活動":["少參與活動"],
+    "運動表現":["忽視體育","缺乏運動"],"體能表現":["忽視體育","缺乏運動"],
+    "思考靈活":["基礎觀念","死背硬記","偏科"],"表達能力":["主動發言"],"閱讀寫作":["閱讀不足"],
+    "守規矩":["上課交談","服裝儀容","作息出席"],"情緒穩定":["情緒管理","情緒寫在臉上","容易焦躁","抗壓性"],
+    "勇於嘗試":["自信不足","個性內向","只做喜歡的事"],"堅持毅力":["三分鐘熱度","恆心不足","缺乏動力"],
+    "愛護環境":["公物愛護","整潔秩序"],"專注投入":["專注力","上課容易放空","上課交談","手機使用","考前玩手遊","沉迷遊戲"],
+    "守時守信":["遲到次數多","作息出席","做事拖延"],"謙虛有禮":["說話禮貌","講話太直","愛插嘴","開玩笑過火"],
+    "自律":["手機使用","沉迷遊戲","考前玩手遊","熬夜","做事拖延","作業常遲交"],
+    "積極進取":["缺乏動力","學習態度","只做喜歡的事","考前才開始讀"],"好奇心強":["興趣單一","只做喜歡的事"],
+    "體貼他人":["講話太直","開玩笑過火","人際相處"],"幽默風趣":["開玩笑過火"],
+    "包容大方":["跟同學容易吵架","言語衝突"],"數理專長":["偏科","基礎觀念"],"語文專長":["偏科","基礎觀念"],
+    "英語能力":["偏科","基礎觀念"],"邏輯思考":["基礎觀念","死背硬記"],"筆記整理":["筆記不全"],
+    "課堂表現":["課堂參與","主動發言","上課容易放空","上課交談"],"專題表現":["報告拖到最後"],
+    "學習效率":["學習方法","死背硬記","基礎觀念"],"課後複習":["缺乏預習","考前才開始讀"],
+    "作業品質":["字跡草率","作答不完整","考卷留白"],"考試表現":["考試焦慮","考試準備","粗心","考試漏寫題目","考卷留白","偏科","基礎觀念"],
+    "耐心":["容易焦躁","情緒寫在臉上","跟同學容易吵架"],"同儕支持":["人際相處","跟同學容易吵架"],
+    "化解衝突":["跟同學容易吵架","言語衝突","講話太直"],"活動籌備":["少參與活動","分組參與"],
+    "公共事務":["少參與活動","分組參與"],"生活規律":["熬夜","早自習精神差","作息出席","遲到次數多","沉迷遊戲"],
+    "時間掌握":["時間管理","做事拖延","遲到次數多","報告拖到最後","作業常遲交"],
+    "善於傾聽":["愛插嘴","講話太直"],"善於歸納":["筆記不全","學習方法","死背硬記"],
+    "目標明確":["目標不明","缺乏動力"],"默默付出":["少參與活動"],"適應力強":["抗壓性"],
+    "觀察敏銳":["粗心"],"知識面廣":["閱讀不足"],"應變力強":["抗壓性","容易焦躁"],
+    "善用資源":["學習方法","缺乏動力"],"舞台魅力":["個性內向","主動發言","自信不足"],
+    "善於破冰":["個性內向","人際相處","少參與活動"],"危機處理":["抗壓性","容易焦躁","情緒管理"]
+  };
+  /* 學科專長優點與該科弱科/警示衝突時不選（例如英文待加強就不寫英語能力強） */
+  const subjectStrengthSubs={"數理專長":["數學","數A","數B","物理","化學","生物","地科"],"語文專長":["國文","英文"],"英語能力":["英文"],"科學興趣":["物理","化學","生物","地科"]};
+  const academicWeakChecked=[...weakSet].some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度","作業常遲交","作業繳交","上課容易放空","專注力","課堂參與","訂正只抄答案","錯題檢討","筆記不全","缺乏預習","考試漏寫題目","考試焦慮","考試準備","作答不完整","考卷留白"].includes(w));
+  const strengthTagBlocked=k=>{
+    if((poorGrades||academicWeakChecked||weakGradeSubs.size)&&academicExpertTags.has(k))return true;
+    if((strengthWeakConflicts[k]||[]).some(w=>weakSet.has(w)))return true;
+    if((subjectStrengthSubs[k]||[]).some(sub=>weakGradeSubs.has(sub)))return true;
+    return false;
+  };
+  /* 具體小事/互評/前任延續句也要對照缺點，不能只擋標籤 */
+  const weakTextConflicts=[
+    [["遲到次數多","作息出席"],/很少遲到|守時|準時到校|到校時間[^。]*穩定|時間抓得[^。]*準/],
+    [["作業常遲交","作業繳交"],/作業[^。]*準時|功課[^。]*準時|很少遲交|交代的事[^。]*完成|份內的事不用催/],
+    [["做事拖延","報告拖到最後"],/不拖|有始有終|事情[^。]*做完|答應的事[^。]*收尾/],
+    [["粗心","考試漏寫題目"],/細心|很少粗心|會檢查|細節都顧|很少出錯|很少漏/],
+    [["東西常亂放","整潔秩序"],/整理[^。]*整齊|座位[^。]*乾淨|東西[^。]*固定|有條理/],
+    [["忘帶東西","物品常弄丟","缺交資料"],/帶齊|很少忘|東西都帶/],
+    [["分組參與"],/分組[^。]*(分配|合作|帶)|團隊|配合[^。]*順/],
+    [["主動發言","個性內向","自信不足"],/敢說|上台不怯|敢開口|聊起來|氣氛[^。]*帶|個性開朗|笑口常開/],
+    [["情緒管理","情緒寫在臉上","容易焦躁","抗壓性"],/情緒[^。]*穩定|不太會慌|沉得住氣|出狀況[^。]*冷靜/],
+    [["跟同學容易吵架","言語衝突","講話太直","愛插嘴","開玩笑過火"],/相處融洽|很少[^。]*衝突|待人包容|體貼|說話[^。]*溫和|有禮貌|聽別人說完|分寸[^。]*好/],
+    [["專注力","上課容易放空","上課交談","手機使用","沉迷遊戲"],/很專心|專注力|不容易被打擾|做事投入/],
+    [["缺乏動力","學習態度","考前才開始讀"],/學習認真|主動[^。]*讀|自己複習|企圖心|態度積極/],
+    [["筆記不全"],/筆記[^。]*(清楚|完整|整理|借)/],
+    [["熬夜","早自習精神差"],/作息規律|生活習慣好|精神[^。]*穩定/],
+    [["忽視體育","缺乏運動"],/運動場|體育課表現|體能|球場/],
+    [["少參與活動"],/社團[^。]*投入|參與度高|公共事務[^。]*主動/],
+    [["三分鐘熱度","恆心不足"],/有毅力|堅持下去|不輕易放棄|有始有終/],
+    [["目標不明"],/目標[^。]*清楚|做事有方向/],
+    [["不太聽得進建議"],/聽得進|提醒[^。]*會改/],
+    [["訂正只抄答案","錯題檢討"],/自己訂正|錯的地方會弄懂|訂正[^。]*確實/]
+  ];
+  const keepStrengthFrag=t=>{
+    const text=String(t||"");
+    if((poorGrades||academicWeakChecked||weakGradeSubs.size)&&academicExpertText(text))return false;
+    return !weakTextConflicts.some(([ws,re])=>ws.some(w=>weakSet.has(w))&&re.test(text));
+  };
+  const peerFragsAll=peerHighlightFrags(s).filter(keepStrengthFrag);
+  const eventFragsAll=eventFrags(s).filter(keepStrengthFrag);
+  const prevFragsAll=prevContinueFrags(s).filter(keepStrengthFrag);
+  const frag=(bank,k)=>{
+    if(bank===S&&strengthTagBlocked(k))return null;
+    let vs=NAT[k]||((bank.find(x=>x[0]==k)||[]).slice(1));
+    if(bank===S)vs=vs.filter(keepStrengthFrag);
+    if(bank===W&&poorGrades)vs=vs.filter(v=>!/跟得上|進步很明顯|狀態[^。]*穩|表現[^。]*穩/.test(v));
+    return vs.length?rnd(fresh(vs)):null;
+  };
+  const noConcrete=!eventFragsAll.length&&!prevFragsAll.length; /* 沒具體觀察：用互評＋趨勢拼 */
   /* 稱呼一定要出現在評語開頭：所有開頭句型都以 nm 起始，不用空字串或「你」代替 */
   /* 直接寫內容，不用觀察套句開頭 */
   const openers=formal?[nm+"這學期",nm+"這一學期",nm+"這學期整體來說",nm+"這一學期下來"]
@@ -2107,13 +2218,14 @@ function gen(silent){
   for(let n=0;n<400;n++){
     /* 有成績趨勢時，評語不再寫「成績進步」類句子，趨勢細節只放導師建議 */
     const sf=sh(s.s.filter(k=>!(hasGrade&&k==="成績進步"))).map(k=>frag(S,k)).filter(Boolean);
-    const wf=sh(s.w).map(k=>{const o=OBS_W[k];return o?rnd(fresh([o[0],o[1]])):frag(W,k)}).filter(Boolean);
-    const ef=sh(eventFrags(s)).filter(v=>!usedText.includes(v.slice(0,10)));
-    const pf=sh(prevContinueFrags(s));
+    const wf=sh(s.w).map(k=>{const o=OBS_W[k];if(!o)return frag(W,k);let vs=[o[0],o[1]];if(poorGrades)vs=vs.filter(v=>!/跟得上|進步很明顯|狀態[^。]*穩|表現[^。]*穩/.test(v));return vs.length?rnd(fresh(vs)):null}).filter(Boolean);
+    const ef=sh(eventFragsAll).filter(v=>!usedText.includes(v.slice(0,10)));
+    const pf=sh(prevFragsAll);
     const peerF=sh(peerFragsAll).filter(v=>!usedText.includes(v.slice(0,10)));
     const trendF=sh(trendFragsAll).filter(v=>!usedText.includes(v.slice(0,10)));
     const op=rnd(openers);
-    const alertPart=alertFrags.length?rnd(fresh(alertFrags))+"。":"";
+    const alertPool=needPositiveBalance?alertFrags.filter(f=>gradeAlertInfo(s).subs.some(x=>f.includes(x))):alertFrags;
+    const alertPart=alertFrags.length?rnd(fresh(alertPool.length?alertPool:alertFrags))+"。":"";
     let parts=[];
     if(excFrags.length){
       /* 優秀第一句寫怎麼優秀；第二句優先具體小事/延續，沒具體觀察就用互評閃光點拼，不只寫「穩穩保持」 */
@@ -2142,7 +2254,7 @@ function gen(silent){
       if(sf[1]&&Math.random()<(style==="short"?0.1:style==="mid"?0.6:0.9))parts.push(sf[1]+"。");
     }else if(hasGrade){
       /* 評語保留肯定，趨勢下一步放導師建議；肯定句型避開全班已用過的 */
-      const affs=gradeAffirmations(nm,formal);
+      const affs=poorGrades?[nm+"這學期待人踏實，做事有分寸。",nm+"這一學期做事穩妥，態度實在。",nm+"這學期個性實在，相處讓人安心。"]:gradeAffirmations(nm,formal);
       const affFresh=affs.filter(v=>!usedText.includes(v.replace(nm,"").slice(0,12)));
       parts.push(rnd(affFresh.length?affFresh:affs));
     }else{
@@ -2188,6 +2300,7 @@ function gen(silent){
     if(wf.length&&!t.includes(wf[0].slice(0,8)))score-=60;
     if(excFrags.length&&!t.includes("優秀"))score-=200; /* 保險：優秀沒進評語的候選句淘汰 */
     if(alertPart&&!t.includes(alertPart.slice(0,8)))score-=300; /* 保險：直接提醒沒進評語的候選句淘汰 */
+    if(poorGrades&&/功課不懂|教同學|講題|解題|題目不懂|小老師/.test(t))score-=1000; /* 保險：成績差不寫成學業高手 */
     if(needPositiveBalance)score+=positiveBalanceFrags.some(f=>t.includes(f))?35:-500; /* 負面成績必須配正向成績，例外已在 needPositiveBalance 排除 */
     if(needPositiveBalance&&(sf[0]&&t.includes(sf[0].slice(0,8))||ef[0]&&t.includes(ef[0].slice(0,8))||pf[0]&&t.includes(pf[0].slice(0,8))))score+=25; /* 平衡時也保留原本優點/具體事 */
     if(needPositiveBalance&&gradeAlertInfo(s).subs.some(x=>t.includes(x)))score+=12; /* 負面科目點名，平衡對照更清楚 */
@@ -2209,10 +2322,48 @@ function gen(silent){
   }
   if(prevC&&best===prevC){
     /* 句庫太小時的保險：換開頭或結尾，保證重按看得出換了說法 */
-    const alts=[best.replace(nm+"這一學期下來",nm+"這學期"),best.replace(nm+"這學期",nm+"這一學期"),best.replace(/。$/,"，繼續保持。"),best.replace(/，繼續保持。$/,"。"),best.replace(/。$/,"，慢慢累積。")];
+    let alts=[best.replace(nm+"這一學期下來",nm+"這學期"),best.replace(nm+"這學期",nm+"這一學期"),best.replace(/。$/,"，繼續保持。"),best.replace(/，繼續保持。$/,"。"),best.replace(/。$/,"，慢慢累積。")];
+    if(poorGrades||weakSet.size)alts=alts.filter(x=>!x.includes("繼續保持"));
     best=alts.find(x=>x!==prevC&&len(x)<=MAX&&x.startsWith(nm))||best;
   }
-  /* 導師具體建議（最多30字）：成績趨勢優先，其次勾選的建議方向 */
+  /* 導師具體建議（最多30字）：成績趨勢優先，其次勾選的建議方向。
+     建議也要和評語、成績、優缺點對照：警示/弱科時不寫持續保持、挑戰難題；
+     評語已肯定做到的事，不再建議他去做同一件事。 */
+  const strengthSet=new Set(s.s||[]),eventSet=new Set(s.e||[]);
+  const excGradeSubs=new Set(gradeTagsNow.filter(x=>x.kind==="excellent"&&x.subj).map(x=>x.subj));
+  const strongGradeSubs=new Set(gradeTagsNow.filter(x=>x.kind==="strong"&&x.subj).map(x=>x.subj));
+  const challengeOk=!poorGrades&&!weakGradeSubs.size&&![...weakSet].some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度"].includes(w));
+  const adviceTagBlocked=k=>{
+    if(poorGrades&&["持續保持","挑戰難題","挑戰自我","發揮專長","面對升學"].includes(k))return true;
+    if((weakSet.size||weakGradeSubs.size)&&["持續保持","挑戰難題"].includes(k))return true;
+    if(k==="提升英文"&&(excGradeSubs.has("英文")||strongGradeSubs.has("英文")||strengthSet.has("英語能力")))return true;
+    if(k==="每天背單字"&&(excGradeSubs.has("英文")||strongGradeSubs.has("英文")))return true;
+    if(k==="數學練習"&&(["數學","數A","數B"].some(x=>excGradeSubs.has(x)||strongGradeSubs.has(x))||strengthSet.has("數理專長")))return true;
+    if(k==="加強基礎"&&gradeTagsNow.some(x=>x.id==="excellent-all")&&!weakGradeSubs.size&&!poorGrades)return true;
+    const already={
+      "準時":["準時到校","守時守信"],"提早到校":["準時到校","守時守信"],"檢查習慣":["會檢查答案"],
+      "主動打招呼":["人際融洽","開朗活潑","善於破冰"],"專心聽課":["專注投入","學習認真"],
+      "整理書包":["記得帶齊東西"],"同理溝通":["體貼他人","善於傾聽"],"主動服務":["班級服務","志工服務","默默付出"],
+      "擔任幹部":["幹部表現"],"堅持運動":["運動表現","體能表現"],"培養閱讀":["閱讀寫作"],
+      "多發言":["表達能力","敢說出想法","舞台魅力"],"合作學習":["團隊合作"],
+      "目標寫下來":["目標明確"],"設定目標":["目標明確"],"錯題當天訂正":["會自己訂正"],
+      "不懂馬上問":["主動發問"],"讀書前收桌面":["主動整理座位"],"假日作息規律":["生活規律"]
+    };
+    if((already[k]||[]).some(x=>strengthSet.has(x)))return true;
+    if(k==="作業準時"&&eventSet.has("準時交作業"))return true;
+    return false;
+  };
+  const prevAdviceBlocked=t=>{
+    const text=String(t||"");
+    return (/專注/.test(text)&&strengthSet.has("專注投入"))||(/作業提早/.test(text)&&(strengthSet.has("負責任")||eventSet.has("準時交作業")))
+      ||(/先完成最重要/.test(text)&&(strengthSet.has("做事有始有終")||strengthSet.has("時間掌握")))
+      ||(/檢查一次/.test(text)&&(strengthSet.has("會檢查答案")||strengthSet.has("穩重細心")))
+      ||(/多分享想法/.test(text)&&(strengthSet.has("表達能力")||strengthSet.has("敢說出想法")))
+      ||(/手機/.test(text)&&strengthSet.has("自律"))||(/檢查書包/.test(text)&&strengthSet.has("記得帶齊東西"));
+  };
+  const fallbackAdvice=(poorGrades||weakSet.size||weakGradeSubs.size)
+    ?["下學期一步一步來，慢慢進步。","先把眼前這一步做好，慢慢來。","下學期繼續加油，穩穩往前走。"]
+    :(formal?["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]:["下學期繼續加油。","保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。"]);
   let ba="",gradeUsed=false;
   if(!keepAdvice){
     /* 重按產生時也避開自己目前的自動建議，換一種說法 */
@@ -2222,7 +2373,7 @@ function gen(silent){
       /* 進步/突出已寫進評語，建議改寫下一步，不重複同一點 */
       const gt2=gradeTagsOn(s);
       const weak2=gt2.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
-      ba=weak2?rnd([weak2+"慢慢訂正，會越來越穩。",weak2+"先訂正錯題，慢慢來就好。"]):(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","保持這個節奏，慢慢挑戰更難的題目。"]));
+      ba=weak2?rnd([weak2+"慢慢訂正，會越來越穩。",weak2+"先訂正錯題，慢慢來就好。"]):challengeOk?(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","保持這個節奏，慢慢挑戰更難的題目。"])):rnd(fallbackAdvice);
     }
     if(!alertFrags.length&&excFrags.length&&ba.includes("優秀")){
       /* 優秀已寫進評語，建議改寫下一步，不和評語重複同一點 */
@@ -2230,21 +2381,21 @@ function gen(silent){
       const weakSubs=gt.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
       const excSubs=gt.filter(x=>x.kind==="excellent"&&x.subj).map(x=>x.subj);
       const upOther=gt.filter(x=>x.kind==="up"&&x.subj&&!excSubs.includes(x.subj)).map(x=>x.subj).slice(0,2).join("、");
-      ba=weakSubs?rnd([weakSubs+"慢慢訂正，會越來越穩。",weakSubs+"先訂正錯題，慢慢來就好。",weakSubs+"不用急，一步一步把錯題弄懂。"]):upOther?rnd([upOther+"也進步很多，繼續保持。",upOther+"有往前走，穩穩保持。"]):(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，往前走。"]));
+      ba=weakSubs?rnd([weakSubs+"慢慢訂正，會越來越穩。",weakSubs+"先訂正錯題，慢慢來就好。",weakSubs+"不用急，一步一步把錯題弄懂。"]):upOther?rnd([upOther+"也進步很多，繼續保持。",upOther+"有往前走，穩穩保持。"]):challengeOk?(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，往前走。"])):rnd(fallbackAdvice);
     }
   }
-  if(!keepAdvice&&!ba&&prevAdvice(s)){ba=prevAdvice(s)}
+  if(!keepAdvice&&!ba&&prevAdvice(s)&&!prevAdviceBlocked(prevAdvice(s))){ba=prevAdvice(s)}
   if(!keepAdvice&&!ba){
     const advTpl=formal?[x=>x+"。",x=>"下學期試試看："+x+"。",x=>x+"，慢慢來就好。"]:[x=>x+"。",x=>"下學期試試看："+x+"。",x=>"先做到這件事就好："+x+"。",x=>x+"，慢慢來就好。",x=>x+"。"];
-    const kf=sh(s.k).map(k=>{const e=K.find(x=>x[0]==k);return e?rnd(fresh(e.slice(1))):null}).filter(Boolean);
+    const kf=sh((s.k||[]).filter(k=>!adviceTagBlocked(k))).map(k=>{const e=K.find(x=>x[0]==k);return e?rnd(fresh(e.slice(1))):null}).filter(Boolean);
     for(let n=0;n<40&&!ba;n++){
       const cand=kf.length?rnd(advTpl)(kf[0]):"";
       if(cand&&len(cand)<=MAXA)ba=cand;
     }
-    if(!ba){const fb=formal?["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]:["下學期繼續加油。","保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。"];const fbOk=fb.filter(x=>dupPhrases(x,s.name,keyPhrases(best,s.name)).length===0);ba=rnd(fbOk.length?fbOk:fb);}
+    if(!ba){const fb=fallbackAdvice;const fbOk=fb.filter(x=>dupPhrases(x,s.name,keyPhrases(best,s.name)).length===0);ba=rnd(fbOk.length?fbOk:fb);}
     if(len(ba)>MAXA)ba=[...ba].slice(0,MAXA-1).join("")+"。";
   }
-  if(!keepAdvice&&prevA&&ba===prevA){const altA=(formal?["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]:["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]).find(x=>x!==prevA&&len(x)<=MAXA);if(altA)ba=altA}
+  if(!keepAdvice&&prevA&&ba===prevA){const altA=fallbackAdvice.find(x=>x!==prevA&&len(x)<=MAXA);if(altA)ba=altA}
   s.c=best;s.cSrc="auto";s.ok=false;
   const dupsAll=dupPhrases(best,s.name,usedPhrases);const dups=dupsAll.length>=3?dupsAll:[];
   const dupNote=dups.length?"提醒：與全班重複用詞「"+dups.slice(0,3).join("、")+"」，可重按換說法。":"";
@@ -2252,7 +2403,7 @@ function gen(silent){
     note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";s.adopt=undefined;
-    note=(alertFrags.length?"25分以下／多科不及格已在評語與建議直接提醒。":"")+(needPositiveBalance?"負面提醒已配一句正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），未強制加正向平衡。":"")+(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
+    note=(alertFrags.length?"25分以下／多科不及格已在評語與建議直接提醒，並避開學業高手句、改用其他優點。":weakSet.size?"已避開與勾選缺點互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"負面提醒已配一句正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），未強制加正向平衡。":"")+(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
