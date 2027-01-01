@@ -138,7 +138,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名；25 分以下或多科不及格會標警示並直接提醒，負面提醒會配一句正向成績平衡，除非 4 科不及格或總分倒數 5 名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；一直優秀會寫進評語；「導師具體建議」只寫下一步行動（30 字內），不寫成績狀況與分數排名；25 分以下或多科不及格會標警示並直接提醒，負面提醒會配一句正向成績平衡，除非 4 科不及格或總分倒數 5 名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
@@ -1471,130 +1471,53 @@ function gradeAlertInfo(s){
   return{critical,fail,many,subs,active:critical.length>0||many};
 }
 function gradeAlertSubjText(subs){return subs.slice(0,2).join("、")+(subs.length>2?"等科":"")}
-/* 成績趨勢下一步放「導師具體建議」：30 字內溫柔版；一直優秀另外寫進評語本身（見 gradeExcellentCommentFrags） */
+/* 導師具體建議只寫下一步行動，不寫成績狀況（進步／優秀／吃力等只放評語）：
+   依成績標籤挑行動，科目名只作行動對象。 */
 function gradeAdviceOptions(s){
   const tags=gradeTagsOn(s);if(!tags.length)return[];
-  const has=id=>tags.some(t=>t.id===id);
-  const upSubs=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj).slice(0,2);
   const weakSub=tags.filter(t=>t.kind==="weak"&&t.subj).map(t=>t.subj).slice(0,2).join("、");
-  const strongSub=(tags.find(t=>t.kind==="strong")||{}).subj;
-  const excSubs=tags.filter(t=>t.kind==="excellent"&&t.subj).map(t=>t.subj);
-  const exc=excSubs.slice(0,2).join("、");
-  const excAll=has("excellent-all");
-  const upOther=upSubs.filter(x=>!excSubs.includes(x)).join("、");
-  const up=upSubs.join("、");
-  let out=[];
   const alert=gradeAlertInfo(s);
+  let out=[];
   if(alert.active){
     const as=gradeAlertSubjText(alert.subs);
-    /* 直接提醒、溫暖但不含糊；不寫分數排名 */
     out=alert.many?[
       "先挑一科開始，每天弄懂一小段，別放著。",
       "錯題一題一題訂正，不懂就當天問清楚。",
-      as+"先補最基本的觀念，穩了再往前。",
-      "每天固定留時間複習，進度慢慢追回來。",
-      "先把基本題練熟，信心會慢慢回來。"
+      as+"先從最基本的觀念一章一章補。",
+      "每天固定留時間複習，先寫基本題。",
+      "把不懂的章節列出來，一章一章補。"
     ]:[
-      as+"先補最基本的觀念，別讓問題累積。",
+      as+"先從最基本的觀念一章一章補。",
       as+"錯題當天弄懂，不懂就開口問。",
-      "每天花一點時間練"+as+"，慢慢追上來。",
-      as+"先練基本題，穩住再挑戰難題。",
+      "每天花一點時間練"+as+"的基本題。",
+      as+"先練基本題，再慢慢做難一點的。",
       as+"把不懂的章節列出來，一章一章補。"
     ];
     return out.filter(x=>[...x].length<=MAXA);
   }
-  /* 老師勾了學業缺點時，即使成績標籤優秀/進步，建議先補基礎，不直接叫挑戰難題 */
-  if(!weakSub&&(s.w||[]).some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度"].includes(w))){
-    return["先把基礎一步一步補穩，慢慢來。","不懂就當天問，問題別留過夜。","每天固定複習一點，節奏慢慢穩。"].filter(x=>[...x].length<=MAXA);
-  }
-  if(excAll&&weakSub){
+  if(weakSub){
     out=[
-      weakSub+"把錯題弄懂就好，不用急。",
-      weakSub+"每天補一點，整體就更完整了。",
-      weakSub+"先練基本題，慢慢來沒關係。"
-    ];
-  }else if(exc&&weakSub){
-    out=[
-      weakSub+"把錯題一題一題弄懂，會慢慢穩下來。",
-      weakSub+"每天補一小段，不用急著追完。",
+      weakSub+"把錯題一題一題弄懂，不懂就問。",
+      weakSub+"每天補一小段，先從基本題開始。",
       weakSub+"不懂就當天問，問題別留過夜。",
-      weakSub+"先練基本題，信心慢慢建立起來。"
+      weakSub+"先練基本題，寫完再檢查一次。"
     ];
-  }else if(excAll){
-    out=[
-      "穩穩保持，試著挑戰更難的題目。",
-      "保持這個節奏，往更深的地方學。",
-      "基礎很穩，可以開始挑戰自己了。"
-    ];
-  }else if(exc&&upOther){
-    out=[
-      upOther+"保持這個勢頭，複習節奏別亂。",
-      upOther+"進步的步調很好，繼續往前走。",
-      "把進步的方法留下來，其他科也用得上。"
-    ];
-  }else if(exc&&up){
-    out=[
-      "保持這個節奏，試著挑戰更難的題目。",
-      "進步的步調很好，複習別鬆懈。",
-      "基礎越來越穩，可以往深處學了。"
-    ];
-  }else if(exc){
-    out=[
-      "穩穩保持，試著挑戰更難的題目。",
-      "保持這個節奏，往更深的地方學。",
-      "強項穩住了，其他科也慢慢跟上。",
-      "基礎很扎實，可以開始挑戰自己了。"
-    ];
-  }else if(up&&weakSub){
-    out=[
-      weakSub+"把錯題弄懂，進步會慢慢出現。",
-      weakSub+"每天補一小段，不用急著追完。",
-      weakSub+"不懂就當天問，問題別留過夜。",
-      weakSub+"先練基本題，信心慢慢建立起來。"
-    ];
-  }else if(up){
-    out=[
-      "保持這個節奏，複習別鬆懈。",
-      up+"進步的步調很好，繼續往前走。",
-      "把有效的方法留下來，穩穩累積。",
-      up+"慢慢往上走，挑戰更難的題目看看。"
-    ];
-  }else if(strongSub&&weakSub){
-    out=[
-      strongSub+"表現亮眼，"+weakSub+"慢慢訂正就好。",
-      strongSub+"很穩，"+weakSub+"先訂正錯題，慢慢來。"
-    ];
-  }else if(weakSub){
-    out=[
-      weakSub+"把錯題一題一題弄懂，慢慢來就好。",
-      weakSub+"每天補一小段，不用急著追完。",
-      weakSub+"不懂就當天問，問題別留過夜。",
-      weakSub+"先練基本題，信心慢慢建立起來。"
-    ];
-  }else if(strongSub){
-    out=[
-      strongSub+"表現亮眼，繼續保持，對自己有信心。",
-      strongSub+"是強項，穩穩保持，繼續加油。"
-    ];
-  }else if(has("up-all")||has("rank-total-up")){
-    out=[
-      "整體進步不少，繼續保持，會越來越穩。",
-      "這次更穩了，踏實複習，繼續往前走。"
-    ];
-  }else if(tags.some(t=>t.kind==="rankup")){
-    out=[
-      "整體有往前走，繼續保持，會越來越穩。",
-      "這次更穩了，踏實複習，繼續往前走。"
-    ];
+  }else if((s.w||[]).some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度"].includes(w))){
+    /* 老師勾了學業缺點時，建議先做基本功，不直接叫挑戰難題 */
+    out=["先把基礎一步一步補，錯題當天訂正。","不懂就當天問，問題別留過夜。","每天固定複習一點，先寫基本題。"];
   }else if(tags.some(t=>t.kind==="rankdown")){
     out=[
-      "先把複習節奏找回來，一步一步穩住。",
-      "每天固定複習一點，慢慢把狀態拉回來。"
+      "每天固定複習一點，錯題當天訂正。",
+      "先把每天的作業寫完，再複習當天進度。",
+      "不懂就當天問，別讓問題累積。"
     ];
-  }else if(has("stable")){
+  }else{
+    /* 優秀／進步／強項／穩定等狀況只寫在評語，建議只給下一步行動 */
     out=[
-      "表現大致穩定，慢慢累積，會越來越好。",
-      "穩穩保持就好，慢慢累積，會更進步。"
+      "每週挑戰一題難一點的題目，寫清步驟。",
+      "複習時把重點整理成自己的筆記。",
+      "每天固定複習一點，錯題當天訂正。",
+      "把解題步驟寫完整，交卷前再檢查一次。"
     ];
   }
   return out.filter(x=>[...x].length<=MAXA);
@@ -1608,36 +1531,20 @@ function gradeAdvice(s,rnd,usedText,commentText){
   const freshOpts=pool.filter(x=>!(usedText||"").includes(x));
   return rnd(freshOpts.length?freshOpts:pool);
 }
-/* 手寫建議保留時，成績趨勢句改在建議欄下方顯示，可一鍵合併加入，不覆蓋手寫 */
+/* 手寫建議保留時，下一步行動句改在建議欄下方顯示，可一鍵合併加入，不覆蓋手寫 */
 function mergedAdvice(hand,trend){
   const h=(hand||"").trim();if(!h)return trend;
   return (/[。！？]$/.test(h)?h:h+"。")+trend;
 }
 function gradeShortAdviceOptions(s){
   const tags=gradeTagsOn(s);if(!tags.length)return[];
-  const has=id=>tags.some(t=>t.id===id);
-  const up=tags.filter(t=>t.kind==="up"&&t.subj).map(t=>t.subj).slice(0,2).join("、");
   const weakSub=tags.filter(t=>t.kind==="weak"&&t.subj).map(t=>t.subj).slice(0,2).join("、");
-  const strongSub=(tags.find(t=>t.kind==="strong")||{}).subj;
-  const excSubs=tags.filter(t=>t.kind==="excellent"&&t.subj).map(t=>t.subj);
-  const exc=excSubs.slice(0,2).join("、");
   const alert=gradeAlertInfo(s);
-  if(alert.active){const as=gradeAlertSubjText(alert.subs);return alert.many?["先挑一科開始，每天弄懂一小段。","錯題一題一題訂正，不懂就問。"]:[as+"先補基本觀念，別累積問題。",as+"錯題當天弄懂，不懂就問。"]}
-  if(!weakSub&&(s.w||[]).some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度"].includes(w)))return["先把基礎一步一步補穩，慢慢來。"];
-  if(has("excellent-all")&&weakSub)return[(exc||"幾科")+"一直優秀，"+weakSub+"慢慢訂正。"];
-  if(exc&&weakSub)return[exc+"一直優秀，"+weakSub+"慢慢訂正。",exc+"很優秀，"+weakSub+"慢慢來。"];
-  if(has("excellent-all"))return["各科一直很優秀，繼續保持。"];
-  if(exc)return[exc+"一直很優秀，繼續保持。",exc+"一直優秀，穩穩保持。"];
-  if(up&&weakSub)return[up+"進步，"+weakSub+"慢慢訂正。",up+"有進步，"+weakSub+"慢慢來。",up+"進步明顯，"+weakSub+"別急。"];
-  if(up)return[up+"進步很多，繼續保持。",up+"有進步，穩穩保持。"];
-  if(strongSub&&weakSub)return[strongSub+"很穩，"+weakSub+"慢慢訂正。"];
-  if(weakSub)return[weakSub+"慢慢訂正錯題就好。",weakSub+"先補基礎，慢慢來。"];
-  if(strongSub)return[strongSub+"表現亮眼，繼續保持。"];
-  if(has("up-all")||has("rank-total-up"))return["整體進步，繼續保持。"];
-  if(tags.some(t=>t.kind==="rankup"))return["整體有往前走，繼續保持。"];
-  if(tags.some(t=>t.kind==="rankdown"))return["先把複習節奏找回來，慢慢穩住。"];
-  if(has("stable"))return["表現穩定，慢慢累積。"];
-  return[];
+  if(alert.active){const as=gradeAlertSubjText(alert.subs);return alert.many?["先挑一科開始，每天弄懂一小段。","錯題一題一題訂正，不懂就問。"]:[as+"先補基本觀念，一章一章來。",as+"錯題當天弄懂，不懂就問。"]}
+  if(weakSub)return[weakSub+"把錯題弄懂，不懂就問。",weakSub+"每天補一小段，先寫基本題。"];
+  if((s.w||[]).some(w=>["基礎觀念","偏科","死背硬記","學習方法","考前才開始讀","缺乏動力","學習態度"].includes(w)))return["先把基礎一步一步補，錯題當天訂正。"];
+  if(tags.some(t=>t.kind==="rankdown"))return["每天固定複習一點，錯題當天訂正。"];
+  return["每週挑戰一題難題，寫清步驟。","複習時把重點整理成筆記。"];
 }
 /* 建議分類：只有使用者真的在建議欄編輯過（aSrc==="hand"）才算手寫；
    程式產生的（auto、舊資料未標記、或文字正是程式句型）可被成績句合併/覆蓋 */
@@ -1648,6 +1555,10 @@ function looksAutoAdvice(s){
   if(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，往前走。","期許持續精進，挑戰自己。","盼穩步前行，持續成長。"].includes(a))return true;
   if(/^.+慢慢訂正，會越來越穩。$/.test(a)||/^.+先訂正錯題，慢慢來就好。$/.test(a)||/^.+不用急，一步一步把錯題弄懂。$/.test(a))return true;
   if(/^.+也進步很多，繼續保持。$/.test(a)||/^.+有往前走，穩穩保持。$/.test(a))return true;
+  /* 舊版把成績狀況寫進建議的自動句，辨認出來才能被新版行動句覆蓋 */
+  if(/^.+一直(很)?優秀/.test(a)||/^各科一直很優秀/.test(a)||/^.+進步(很多|明顯)?，(繼續|穩穩)保持。$/.test(a)||/^.+有進步，(穩穩|繼續)保持。$/.test(a))return true;
+  if(/^.+表現亮眼/.test(a)||/^.+是強項，/.test(a)||/^.+很穩，.+慢慢訂正。$/.test(a)||/^(基礎很穩|基礎越來越穩|基礎很扎實|強項穩住了|整體進步|整體有往前走|這次更穩了|表現大致穩定|表現穩定，慢慢累積)/.test(a))return true;
+  if(/^.+進步的步調很好/.test(a)||/^.+慢慢往上走，挑戰/.test(a)||/^.+保持這個勢頭/.test(a)||/^把進步的方法留下來/.test(a))return true;
   for(const entry of K)for(const frag of entry.slice(1)){
     if([frag+"。","下學期"+frag+"。","建議"+frag+"。",frag+"，慢慢來就好。","下學期先從這裡開始："+frag+"。"].includes(a))return true;
   }
@@ -1659,9 +1570,9 @@ function regenAdvice(){
   const s=st[cur];if(!s)return;
   const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n")+"\n"+(s.a||"");
   const ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText,s.c||"");
-  if(!ba){alert("這位學生目前沒有成績趨勢句可產生，請先匯入成績或勾選趨勢標籤。");return}
+  if(!ba){alert("這位學生目前沒有下一步行動句可產生，請先匯入成績或勾選趨勢標籤。");return}
   s.a=ba;s.aSrc="auto";s.adopt=undefined;
-  note="導師建議已重新產生，含成績趨勢句（"+[...ba].length+" 字）。";
+  note="導師建議已重新產生，只寫下一步行動（"+[...ba].length+" 字）。";
   save();render(true);
 }
 function gradeHintSentence(s){
@@ -1684,7 +1595,7 @@ function addGradeAdvice(){
   const merged=mergedAdvice(s.a,trend);
   if([...merged].length>MAXA){alert("合併後會超過 "+MAXA+" 字，請先縮短手寫建議再加入。");return}
   s.a=merged;s.aSrc="hand";
-  note="成績趨勢句已加入導師建議，手寫內容保留。";
+  note="下一步行動句已加入導師建議，手寫內容保留。";
   save();render(true);
 }
 function renderGradeAdviceHintHTML(s){
@@ -1692,7 +1603,7 @@ function renderGradeAdviceHintHTML(s){
   const trend=gradeHintSentence(s);if(!trend)return"";
   const mergedLen=[...mergedAdvice(s.a,trend)].length,fits=mergedLen<=MAXA;
   return `<div class="row" style="background:var(--acs);border-radius:10px;padding:8px 10px;margin-top:6px;align-items:center">
-  <span class="hint" style="flex:1;min-width:200px">📈 成績趨勢句：${esc(trend)}${fits?"":"（合併後 "+mergedLen+" 字，超過 "+MAXA+" 字上限，縮短手寫後可加入）"}</span>
+  <span class="hint" style="flex:1;min-width:200px">🎯 下一步行動：${esc(trend)}${fits?"":"（合併後 "+mergedLen+" 字，超過 "+MAXA+" 字上限，縮短手寫後可加入）"}</span>
   <button type="button" onclick="addGradeAdvice()" ${fits?"":"disabled"}>加入建議（合併 ${mergedLen} / ${MAXA} 字）</button></div>`;
 }
 /* 評語裡的肯定句：不提科目與趨勢細節，避免和導師建議重複 */
@@ -1765,7 +1676,7 @@ function renderGradeHTML(s){
   const alertInfo=gradeAlertInfo(s);
   const alertLine=alertInfo.active?`<p class="hint" style="margin:6px 0 0;color:#b42318;font-weight:700">⚠ 直接提醒（只給老師看）：${esc(alertInfo.critical.length?alertInfo.critical.join("、")+"在25分以下":"")}${alertInfo.critical.length&&alertInfo.many?"；":""}${alertInfo.many?"多科不及格（"+esc(alertInfo.fail.join("、"))+"）":""}。產生評語與導師建議會誠懇提醒，不寫分數；點警示標籤可取消。</p>`:"";
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出，並分析各科與總分名次變化。一直優秀會寫進評語，趨勢下一步放進「導師具體建議」（30 字內），不寫分數排名；25 分以下或多科不及格會直接提醒，負面提醒會配一句正向成績平衡，除非4科不及格或總分倒數5名。手寫建議不會被覆蓋，趨勢句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=5?"":gradeData&&gradeData.v>=4?"⚠ 這是舊版趨勢，還沒有25分以下／多科不及格警示，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出，並分析各科與總分名次變化。一直優秀會寫進評語；「導師具體建議」只寫下一步行動（30 字內），不寫成績狀況與分數排名；25 分以下或多科不及格會直接提醒，負面提醒會配一句正向成績平衡，除非4科不及格或總分倒數5名。手寫建議不會被覆蓋，下一步行動句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=5?"":gradeData&&gradeData.v>=4?"⚠ 這是舊版趨勢，還沒有25分以下／多科不及格警示，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
   <div class="tags">${chips}</div>${alertLine}${rankLine}</div>`;
 }
 
@@ -2253,7 +2164,7 @@ function gen(silent){
       parts.push(op+"，"+sf[0]+"。");
       if(sf[1]&&Math.random()<(style==="short"?0.1:style==="mid"?0.6:0.9))parts.push(sf[1]+"。");
     }else if(hasGrade){
-      /* 評語保留肯定，趨勢下一步放導師建議；肯定句型避開全班已用過的 */
+      /* 評語保留肯定與成績狀況，導師建議只放下一步行動；肯定句型避開全班已用過的 */
       const affs=poorGrades?[nm+"這學期待人踏實，做事有分寸。",nm+"這一學期做事穩妥，態度實在。",nm+"這學期個性實在，相處讓人安心。"]:gradeAffirmations(nm,formal);
       const affFresh=affs.filter(v=>!usedText.includes(v.replace(nm,"").slice(0,12)));
       parts.push(rnd(affFresh.length?affFresh:affs));
@@ -2362,26 +2273,26 @@ function gen(silent){
       ||(/手機/.test(text)&&strengthSet.has("自律"))||(/檢查書包/.test(text)&&strengthSet.has("記得帶齊東西"));
   };
   const fallbackAdvice=(poorGrades||weakSet.size||weakGradeSubs.size)
-    ?["下學期一步一步來，慢慢進步。","先把眼前這一步做好，慢慢來。","下學期繼續加油，穩穩往前走。"]
-    :(formal?["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]:["下學期繼續加油。","保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。"]);
+    ?["先挑一件事，每天做一點就好。","每天固定複習一點，錯題當天訂正。","不懂就當天問，別讓問題累積。"]
+    :["每天固定複習一點，錯題當天訂正。","複習時把重點整理成筆記。","每週挑戰一題難題，寫清步驟。"];
   let ba="",gradeUsed=false;
   if(!keepAdvice){
     /* 重按產生時也避開自己目前的自動建議，換一種說法 */
     ba=gradeAdvice(s,rnd,usedText+(s.aSrc==="auto"?"\n"+(s.a||""):""),best);
     if(ba)gradeUsed=true;
     if(!alertFrags.length&&!excFrags.length&&trendFragsAll.length&&best&&/進步|往前走|追上來|亮眼|強項/.test(best)&&/進步|亮眼|強項/.test(ba)){
-      /* 進步/突出已寫進評語，建議改寫下一步，不重複同一點 */
+      /* 進步只寫評語，建議只寫下一步行動 */
       const gt2=gradeTagsOn(s);
       const weak2=gt2.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
-      ba=weak2?rnd([weak2+"慢慢訂正，會越來越穩。",weak2+"先訂正錯題，慢慢來就好。"]):challengeOk?(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","保持這個節奏，慢慢挑戰更難的題目。"])):rnd(fallbackAdvice);
+      ba=weak2?rnd([weak2+"把錯題弄懂，不懂就問。",weak2+"先寫基本題，寫完再檢查一次。"]):challengeOk?rnd(["每週挑戰一題難題，寫清步驟。","複習時把重點整理成筆記。"]):rnd(fallbackAdvice);
     }
     if(!alertFrags.length&&excFrags.length&&ba.includes("優秀")){
-      /* 優秀已寫進評語，建議改寫下一步，不和評語重複同一點 */
+      /* 優秀只寫評語，建議只寫下一步行動 */
       const gt=gradeTagsOn(s);
       const weakSubs=gt.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
       const excSubs=gt.filter(x=>x.kind==="excellent"&&x.subj).map(x=>x.subj);
       const upOther=gt.filter(x=>x.kind==="up"&&x.subj&&!excSubs.includes(x.subj)).map(x=>x.subj).slice(0,2).join("、");
-      ba=weakSubs?rnd([weakSubs+"慢慢訂正，會越來越穩。",weakSubs+"先訂正錯題，慢慢來就好。",weakSubs+"不用急，一步一步把錯題弄懂。"]):upOther?rnd([upOther+"也進步很多，繼續保持。",upOther+"有往前走，穩穩保持。"]):challengeOk?(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，往前走。"])):rnd(fallbackAdvice);
+      ba=weakSubs?rnd([weakSubs+"把錯題弄懂，不懂就問。",weakSubs+"先寫基本題，寫完再檢查一次。",weakSubs+"每天補一小段，不懂就當天問。"]):challengeOk?rnd(["每週挑戰一題難題，寫清步驟。","複習時把重點整理成筆記。"]):rnd(fallbackAdvice);
     }
   }
   if(!keepAdvice&&!ba&&prevAdvice(s)&&!prevAdviceBlocked(prevAdvice(s))){ba=prevAdvice(s)}
@@ -2400,10 +2311,10 @@ function gen(silent){
   const dupsAll=dupPhrases(best,s.name,usedPhrases);const dups=dupsAll.length>=3?dupsAll:[];
   const dupNote=dups.length?"提醒：與全班重複用詞「"+dups.slice(0,3).join("、")+"」，可重按換說法。":"";
   if(keepAdvice){
-    note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績趨勢句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
+    note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"下一步行動句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";s.adopt=undefined;
-    note=(alertFrags.length?"25分以下／多科不及格已在評語與建議直接提醒，並避開學業高手句、改用其他優點。":weakSet.size?"已避開與勾選缺點互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"負面提醒已配一句正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），未強制加正向平衡。":"")+(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"成績趨勢下一步已放進導師具體建議（"+len(ba)+" 字）。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
+    note=(alertFrags.length?"25分以下／多科不及格已在評語直接提醒，建議只寫下一步行動，並避開學業高手句、改用其他優點。":weakSet.size?"已避開與勾選缺點互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"負面提醒已配一句正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），未強制加正向平衡。":"")+(excFrags.length?"一直優秀已寫進評語（寫了怎麼優秀）。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用閃光點＋成績趨勢拼內容。":"")+(gradeUsed?"導師具體建議只寫下一步行動（"+len(ba)+" 字），成績狀況只放評語。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語寫進步。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
@@ -2501,7 +2412,7 @@ function render(keep){
   <textarea id="cm" oninput="upd(this)" onchange="upd(this)" onblur="upd(this)" oncompositionend="upd(this)" placeholder="選擇標籤後按「產生評語」，或直接手寫。">${esc(s.c)}</textarea>
   <div class="row"><span class="hint">${esc(note)}</span><span class="cnt ${n>MAX?"bad":""}" id="cn">${n} / ${MAX} 字</span></div>
   <h3>導師具體建議（最多 30 字）</h3>
-  <textarea id="ca" style="min-height:70px" oninput="updA(this)" onchange="updA(this)" onblur="updA(this)" oncompositionend="updA(this)" placeholder="按「產生評語」會自動填入成績趨勢（30 字內）；也可手寫，手寫後不會被覆蓋。">${esc(s.a||"")}</textarea>
+  <textarea id="ca" style="min-height:70px" oninput="updA(this)" onchange="updA(this)" onblur="updA(this)" oncompositionend="updA(this)" placeholder="按「產生評語」會自動填入下一步行動（30 字內，不寫成績）；也可手寫，手寫後不會被覆蓋。">${esc(s.a||"")}</textarea>
   <div class="row"><span class="hint">${isHandAdvice(s)?"手寫建議，產生時不會覆蓋。":(s.a&&s.a.trim()?"程式產生的建議，可重新產生。":"")}</span>${gradeTagsOn(s).length&&!isHandAdvice(s)?'<button type="button" onclick="regenAdvice()">📈 重新產生建議（含成績句）</button>':""}<span class="cnt ${na>MAXA?"bad":""}" id="cna">${na} / ${MAXA} 字</span></div>
   <div id="gradeHintWrap">${renderGradeAdviceHintHTML(s)}</div>
   ${mark.draft?'<div class="confirmBar"><span class="curMark draft">初稿，未確認</span><button type="button" class="p" onclick="confirmDraft()">✓ 確認存檔</button></div>':""}`}
