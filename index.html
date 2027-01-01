@@ -552,7 +552,7 @@ const LVT=[`學習認真:上課專心，表現亮眼/作業交得超紮實
 挑戰難題:試著挑戰難題吧`].map(t=>{const o={};t.split("\n").forEach(l=>{const i=l.indexOf(":");o[l.slice(0,i)]=l.slice(i+1).split("/")});return o});
 
 const TN={warm:{e:"。",tr:"小小鼓勵：",bj:"；",end:"下學期慢慢進步。"},
-formal:{e:"。",tr:"也期許你：",bj:"；",end:"期許持續進步。"},
+formal:{e:"。",tr:"小小提醒：",bj:"；",end:"下學期也這樣穩穩的。"},
 lively:{e:"！",tr:"小小鼓勵：",bj:"，",end:"下學期慢慢進步喔！",tail:["繼續往前走！","為你加油！"],lv:1},
 humor:{e:"！",tr:"小小鼓勵：",bj:"，",end:"下學期繼續閃閃發亮！",tail:["表現亮眼！","期待你下學期的新劇情！"],lv:1},
 cheer:{e:"！",tr:"給你打氣：",bj:"，",end:"下學期一步一步進步！",tail:["繼續往前走！","加油，你一定行！"],lv:1},
@@ -1687,12 +1687,12 @@ function renderGradeAdviceHintHTML(s){
 /* 評語裡的肯定句：不提科目與趨勢細節，避免和導師建議重複 */
 function gradeAffirmations(nm,formal){
   return formal?[
-    nm+"本學期學習態度認真，值得肯定。",
+    nm+"這學期學習態度認真，做事踏實。",
     nm+"這一學期肯下功夫，進步很實在。",
-    nm+"本學期表現穩定，態度踏實。"
+    nm+"這學期表現穩定，態度踏實。"
   ]:[
     nm+"這學期肯下功夫，進步很實在。",
-    nm+"這一學期慢慢穩下來，態度值得肯定。",
+    nm+"這一學期慢慢穩下來，態度很好。",
     nm+"這學期學得滿踏實，節奏越來越順。",
     nm+"這一學期有認真累積，狀態不錯。",
     nm+"這學期一步一步來，進步看得見。"
@@ -1711,9 +1711,9 @@ function gradeExcellentCommentFrags(s,formal){
   const subj=allTag?"各科":excTags.slice(0,2).map(x=>x.subj).join("、")+(excTags.length>2?"等科":"");
   const dou=multi?"都":"";
   if(allTag)return formal?[
-    "各科"+adv+"表現優秀，每次段考都維持水準",
-    always?"整體表現一直優秀，基礎扎實、態度踏實":"整體表現優秀，基礎扎實、態度踏實",
-    "各科都"+adv+"保持優秀表現，學習穩定"
+    "各科都"+adv+"很優秀，每次段考都維持水準",
+    always?"整體一直優秀，學得很踏實、很少失常":"整體表現優秀，學得很踏實",
+    "各科都"+adv+"很穩，優秀又穩定"
   ]:[
     "各科都"+adv+"很優秀，每次段考都維持水準",
     "各科"+adv+"表現優秀，基礎扎實又穩定",
@@ -1721,9 +1721,9 @@ function gradeExcellentCommentFrags(s,formal){
     "各科都"+adv+"很穩，優秀又穩定"
   ];
   return formal?[
-    subj+adv+"表現優秀，每次段考都維持水準",
-    subj+dou+adv+"表現優異，觀念扎實、態度踏實",
-    subj+"為強項，"+adv+"保持優秀，發揮穩定"
+    subj+dou+adv+"很優秀，每次段考都維持水準",
+    subj+adv+"表現優秀，觀念扎實、很少失常",
+    subj+"是強項，"+adv+"優秀得很穩定"
   ]:[
     subj+dou+adv+"很優秀，每次段考都維持水準",
     subj+adv+"表現優秀，觀念扎實、很少失常",
@@ -1996,20 +1996,21 @@ function gradeAlertCommentFrags(s,formal){
   const as=gradeAlertSubjText(a.subs);
   /* 評語只寫現況與態度，不寫訂正/補基礎等動作；具體下一步只放導師建議，兩邊不重複 */
   if(formal)return a.many?[
-    as+"等科成績未達標準，基礎尚未站穩",
-    "多科學習明顯落後，須認真面對",
-    as+"等科跟不上進度，學習狀況需要正視",
-    "數科表現未達預期，基礎觀念仍待加強"
+    as+"等科都比較吃力，基礎還沒站穩",
+    "有幾科明顯跟不上，這學期學得比較辛苦",
+    as+"等科還在追趕進度，要認真面對",
+    "好幾科都卡住了，基礎要慢慢補回來"
   ]:[
-    as+"學習明顯落後，基礎尚未站穩",
-    as+"跟不上進度，學習狀況需要正視",
-    as+"基礎觀念較弱，表現未達預期"
+    as+"這學期比較吃力，基礎還沒站穩",
+    as+"明顯跟不上，學得比較辛苦",
+    as+"還在追趕進度，要認真面對",
+    as+"觀念還不夠清楚，考試常常卡住"
   ];
   return a.many?[
     as+"等科都比較吃力，基礎還沒站穩",
     "有幾科明顯跟不上，這學期學得比較辛苦",
     as+"等科還在追趕進度，需要認真面對",
-    "好幾科都卡住了，學習狀況要正視"
+    "好幾科都卡住了，要認真面對"
   ]:[
     as+"這學期比較吃力，基礎還沒站穩",
     as+"明顯跟不上，學得比較辛苦",
@@ -2022,9 +2023,9 @@ function gradeTrendCommentFrags(s,formal){
   const tags=gradeTagsOn(s),out=[];
   const up=tags.filter(x=>x.kind==="up"&&x.subj).map(x=>x.subj);
   const strong=tags.filter(x=>x.kind==="strong"&&x.subj).map(x=>x.subj);
-  if(up.length){const u=up.slice(0,2).join("、");out.push(...(formal?[u+"進步明顯，努力有了成果",u+"表現逐步提升，值得肯定",u+"逐步追上進度，態度積極"]:[u+"進步很多，有下功夫",u+"慢慢追上來了，努力有了成果",u+"這學期往前走了一大步",u+"越學越順，進步看得見"]))}
-  if(strong.length){const u=strong.slice(0,2).join("、");out.push(...(formal?[u+"表現亮眼，是學習上的強項"]:[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]))}
-  if(tags.some(x=>x.id==="up-all"))out.push(formal?"整體表現逐步提升，值得肯定":"整體進步看得見，狀態越來越穩");
+  if(up.length){const u=up.slice(0,2).join("、");out.push(...(formal?[u+"進步很多，有下功夫",u+"慢慢追上來了，努力有了成果",u+"越學越順，進步看得見"]:[u+"進步很多，有下功夫",u+"慢慢追上來了，努力有了成果",u+"這學期往前走了一大步",u+"越學越順，進步看得見"]))}
+  if(strong.length){const u=strong.slice(0,2).join("、");out.push(...(formal?[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]:[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]))}
+  if(tags.some(x=>x.id==="up-all"))out.push(formal?"整體進步看得見，狀態越來越穩":"整體進步看得見，狀態越來越穩");
   return out;
 }
 function gen(silent){
@@ -2054,19 +2055,19 @@ function gen(silent){
   const noConcrete=!eventFrags(s).length&&!prevContinueFrags(s).length; /* 沒具體觀察：用互評＋趨勢拼 */
   /* 稱呼一定要出現在評語開頭：所有開頭句型都以 nm 起始，不用空字串或「你」代替 */
   /* 直接寫內容，不用觀察套句開頭 */
-  const openers=formal?[nm+"本學期",nm+"這一學期",nm+"本學期以來",nm+"這學期"]
+  const openers=formal?[nm+"這學期",nm+"這一學期",nm+"這學期整體來說",nm+"這一學期下來"]
     :warm?(style==="short"?[nm+"這學期",nm,nm+"這一學期",nm+"這一學期整體來說"]:[nm+"這一學期下來",nm+"這學期",nm,nm+"這一學期",nm+"這學期整體來說"])
     :(style==="short"?[nm+"這學期",nm+"這一學期",nm]:[nm+"這學期",nm+"這一學期",nm,nm+"這一學期下來",nm+"這學期整體來說"]);
-  const weakLead=formal?["此外，","同時，"]:warm?["有一點小提醒，","小小提醒一下，","另外，",""]:["另外，","有一點，",""];
+  const weakLead=formal?["另外，","有一點小提醒，",""]:warm?["有一點小提醒，","小小提醒一下，","另外，",""]:["另外，","有一點，",""];
   /* 結尾避開「越來越穩」等趨勢句用語，避免和導師建議重複 */
-  const closers=formal?["期許持續進步。","盼穩步前行。","值得肯定。","盼持續累積。",""]
+  const closers=formal?["這樣很好，繼續下去。","下學期也這樣穩穩的。","保持這個節奏就好。",""]
     :warm?["就這樣保持下去就好。","下學期也這樣穩穩的。","辛苦了，繼續加油。","這樣很好，繼續下去。","慢慢來，會越來越好。",""]
     :["保持這個節奏就好。","慢慢進步就好。","下學期繼續這樣。",""];
   let best=null,bs=-Infinity;
   for(let n=0;n<400;n++){
     /* 有成績趨勢時，評語不再寫「成績進步」類句子，趨勢細節只放導師建議 */
     const sf=sh(s.s.filter(k=>!(hasGrade&&k==="成績進步"))).map(k=>frag(S,k)).filter(Boolean);
-    const wf=sh(s.w).map(k=>{const o=OBS_W[k];return o?rnd(fresh(formal?[o[2]]:[o[0],o[1]])):frag(W,k)}).filter(Boolean);
+    const wf=sh(s.w).map(k=>{const o=OBS_W[k];return o?rnd(fresh([o[0],o[1]])):frag(W,k)}).filter(Boolean);
     const ef=sh(eventFrags(s)).filter(v=>!usedText.includes(v.slice(0,10)));
     const pf=sh(prevContinueFrags(s));
     const peerF=sh(peerFragsAll).filter(v=>!usedText.includes(v.slice(0,10)));
@@ -2123,7 +2124,8 @@ function gen(silent){
     score-=dupPhrases(t,s.name,usedPhrases).length*14;
     
     /* 真人感：套話詞出現越多越扣分；有具體小事、句子長短不一加分 */
-    ["繼續保持","值得肯定","越來越","慢慢","穩穩","進步很實在"].forEach(w=>{const c=t.split(w).length-1;if(c>1)score-=(c-1)*9});
+    ["繼續保持","值得肯定","越來越","慢慢","穩穩","進步很實在","本學期以來","未達預期","仍待加強","期許","逐步","漸趨","趨於","有所提升"].forEach(w=>{const c=t.split(w).length-1;if(c>1)score-=(c-1)*9});
+    ["本學期以來","未達預期","仍待加強","期許","盼穩","逐步","漸趨","趨於","有所提升","值得肯定"].forEach(w=>{if(t.includes(w))score-=60}); /* 公文詞直接淘汰，正式肯定也要像真人說話 */
     if(ef.length&&t.includes(ef[0].slice(0,8)))score+=12;
     if(parts.length>=2&&spread>=6)score+=5;
     const opKey=op.replace(nm,"");
@@ -2155,7 +2157,7 @@ function gen(silent){
       /* 進步/突出已寫進評語，建議改寫下一步，不重複同一點 */
       const gt2=gradeTagsOn(s);
       const weak2=gt2.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
-      ba=weak2?rnd([weak2+"慢慢訂正，會越來越穩。",weak2+"先訂正錯題，慢慢來就好。"]):(formal?rnd(["期許持續精進，挑戰自己。","盼穩步前行，持續成長。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","保持這個節奏，慢慢挑戰更難的題目。"]));
+      ba=weak2?rnd([weak2+"慢慢訂正，會越來越穩。",weak2+"先訂正錯題，慢慢來就好。"]):(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","保持這個節奏，慢慢挑戰更難的題目。"]));
     }
     if(!alertFrags.length&&excFrags.length&&ba.includes("優秀")){
       /* 優秀已寫進評語，建議改寫下一步，不和評語重複同一點 */
@@ -2163,21 +2165,21 @@ function gen(silent){
       const weakSubs=gt.filter(x=>x.kind==="weak"&&x.subj).map(x=>x.subj).slice(0,2).join("、");
       const excSubs=gt.filter(x=>x.kind==="excellent"&&x.subj).map(x=>x.subj);
       const upOther=gt.filter(x=>x.kind==="up"&&x.subj&&!excSubs.includes(x.subj)).map(x=>x.subj).slice(0,2).join("、");
-      ba=weakSubs?rnd([weakSubs+"慢慢訂正，會越來越穩。",weakSubs+"先訂正錯題，慢慢來就好。",weakSubs+"不用急，一步一步把錯題弄懂。"]):upOther?rnd([upOther+"也進步很多，繼續保持。",upOther+"有往前走，穩穩保持。"]):(formal?rnd(["期許持續精進，挑戰自己。","盼穩步前行，持續成長。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，往前走。"]));
+      ba=weakSubs?rnd([weakSubs+"慢慢訂正，會越來越穩。",weakSubs+"先訂正錯題，慢慢來就好。",weakSubs+"不用急，一步一步把錯題弄懂。"]):upOther?rnd([upOther+"也進步很多，繼續保持。",upOther+"有往前走，穩穩保持。"]):(formal?rnd(["穩穩保持，繼續挑戰自己。","保持這個節奏，慢慢挑戰更難的題目。"]):rnd(["穩穩保持，繼續挑戰自己，對自己有信心。","繼續保持，挑戰自己，往前走。"]));
     }
   }
   if(!keepAdvice&&!ba&&prevAdvice(s)){ba=prevAdvice(s)}
   if(!keepAdvice&&!ba){
-    const advTpl=formal?[x=>"建議"+x+"，持續進步。",x=>x+"。"]:[x=>x+"。",x=>"下學期試試看："+x+"。",x=>"先做到這件事就好："+x+"。",x=>x+"，慢慢來就好。",x=>x+"。"];
+    const advTpl=formal?[x=>x+"。",x=>"下學期試試看："+x+"。",x=>x+"，慢慢來就好。"]:[x=>x+"。",x=>"下學期試試看："+x+"。",x=>"先做到這件事就好："+x+"。",x=>x+"，慢慢來就好。",x=>x+"。"];
     const kf=sh(s.k).map(k=>{const e=K.find(x=>x[0]==k);return e?rnd(fresh(e.slice(1))):null}).filter(Boolean);
     for(let n=0;n<40&&!ba;n++){
       const cand=kf.length?rnd(advTpl)(kf[0]):"";
       if(cand&&len(cand)<=MAXA)ba=cand;
     }
-    if(!ba){const fb=formal?["盼穩步前行，持續成長。","期許持續精進，挑戰自己。","保持踏實節奏，慢慢累積。"]:["下學期繼續加油。","保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。"];const fbOk=fb.filter(x=>dupPhrases(x,s.name,keyPhrases(best,s.name)).length===0);ba=rnd(fbOk.length?fbOk:fb);}
+    if(!ba){const fb=formal?["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]:["下學期繼續加油。","保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。"];const fbOk=fb.filter(x=>dupPhrases(x,s.name,keyPhrases(best,s.name)).length===0);ba=rnd(fbOk.length?fbOk:fb);}
     if(len(ba)>MAXA)ba=[...ba].slice(0,MAXA-1).join("")+"。";
   }
-  if(!keepAdvice&&prevA&&ba===prevA){const altA=(formal?["盼穩步前行，持續成長。","期許持續精進，挑戰自己。","保持踏實節奏，慢慢累積。"]:["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]).find(x=>x!==prevA&&len(x)<=MAXA);if(altA)ba=altA}
+  if(!keepAdvice&&prevA&&ba===prevA){const altA=(formal?["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]:["保持這個節奏，慢慢往前走。","穩穩累積，下學期會更好。","下學期繼續加油。"]).find(x=>x!==prevA&&len(x)<=MAXA);if(altA)ba=altA}
   s.c=best;s.cSrc="auto";s.ok=false;
   const dupsAll=dupPhrases(best,s.name,usedPhrases);const dups=dupsAll.length>=3?dupsAll:[];
   const dupNote=dups.length?"提醒：與全班重複用詞「"+dups.slice(0,3).join("、")+"」，可重按換說法。":"";
