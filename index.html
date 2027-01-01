@@ -335,7 +335,7 @@ S.push(["學習效率","吸收快，學習很有效率","讀書有方法，效�
 
 W.push(["缺乏動力","慢慢找回學習動力","先從有興趣的地方開始"],
 ["作答不完整","作答慢慢寫完整","步驟一步一步寫清楚"],
-["偏科","吃力的科目慢慢補","每一科慢慢累積"],
+["偏科","需要多練習的科目慢慢補","每一科慢慢累積"],
 ["錯題檢討","錯題慢慢弄懂","訂正後再練一次"],
 ["筆記不全","筆記慢慢補完整","上課記下重點"],
 ["缺乏預習","課前先看一小段","每天慢慢複習累積"],
@@ -496,7 +496,7 @@ const LVT=[`學習認真:上課專心，表現亮眼/作業交得超紮實
 學習態度:慢慢多投入，你會看見進步
 缺乏動力:先從有興趣的開始，動力慢慢回來
 作答不完整:步驟慢慢寫完整，想法更清楚
-偏科:吃力的科目慢慢補，一點一點追上來
+偏科:需要多練習的科目慢慢補，一點一點越來越熟
 錯題檢討:錯題慢慢弄懂，下次更有把握
 筆記不全:筆記慢慢補完整，複習更方便
 缺乏預習:課前先看一小段，上課更跟得上
@@ -1195,7 +1195,7 @@ const NAT={
 "學習態度":["慢慢多投入一點，你會看見自己的進步", "上課認真跟上，學習會越來越有成就感", "一步一步努力，進步會慢慢出現"],
 "缺乏動力":["先從有興趣的地方開始，動力會慢慢回來", "訂一個小目標完成它，你會越來越有信心", "慢慢找回學習節奏，一天進步一點"],
 "作答不完整":["把步驟慢慢寫完整，你的想法會更清楚", "一步一步呈現解法，努力會被看見", "作答多寫一點，表現會越來越完整"],
-"偏科":["吃力的科目慢慢補，你會一點一點追上來", "先從基礎開始，信心會慢慢建立", "每一科都慢慢累積，整體會越來越穩"],
+"偏科":["需要多練習的科目慢慢補，你會一點一點越來越熟", "先從基礎開始，信心會慢慢建立", "每一科都慢慢累積，整體會越來越穩"],
 "錯題檢討":["把錯題慢慢弄懂，下次會越來越有把握", "訂正後再練一次，進步會很明顯", "錯題是進步的機會，一題一題弄懂"],
 "筆記不全":["筆記慢慢補完整，複習會越來越方便", "上課記下重點，你會越來越有條理", "把筆記整理好，考試前會更安心"],
 "缺乏預習":["課前先看一小段，上課會越來越跟得上", "每天預習十分鐘，進步會慢慢累積", "預習和複習慢慢養成，基礎會更穩"],
@@ -1498,7 +1498,7 @@ function gradeAdviceOptions(s){
   let out=[];
   if(g.alert.active){
     const as=gradeAlertSubjText(g.alert.subs);
-    const ab=as.replace(/等科$/,"");const neg=g.alert.many?[ab+"等科吃力",ab+"等科跟不上",ab+"等科卡住了"]:[as+"比較吃力",as+"明顯跟不上"];
+    const ab=as.replace(/等科$/,"");const neg=g.alert.many?[ab+"等科還需要多練習",ab+"等科可以再多練習",ab+"等科基礎慢慢補起來"]:[as+"還需要多練習",as+"可以再多練習"];
     const act=g.alert.many?["先補基礎","錯題一題題訂正","先挑一科補起"]:["基礎一章章補","錯題當天弄懂","先練基本題"];
     if(g.positive&&!g.severe)out=neg.map((n,i)=>g.positive+"；"+n+"，"+act[i%act.length]+"。");
     else out=neg.map((n,i)=>n+"，"+act[i%act.length]+"。");
@@ -1506,12 +1506,12 @@ function gradeAdviceOptions(s){
     const ws=join(g.weak);
     const pos=g.exc.length?join(g.exc)+(g.always?"一直優秀":"表現優秀"):g.up.length?join(g.up)+"進步很多":g.strong.length?join(g.strong)+"表現亮眼":"";
     out=pos?[
-      pos+"；"+ws+"待加強，錯題弄懂。",
-      pos+"；"+ws+"待加強，錯題當天訂正。"
+      pos+"；"+ws+"可以再多練習，錯題弄懂。",
+      pos+"；"+ws+"可以再多練習，錯題當天訂正。"
     ]:[
-      ws+"待加強，錯題一題題弄懂。",
-      ws+"待加強，每天補一小段。",
-      ws+"待加強，先寫基本題。"
+      ws+"可以再多練習，錯題一題題弄懂。",
+      ws+"可以再多練習，每天補一小段。",
+      ws+"可以再多練習，先寫基本題。"
     ];
   }else if(g.exc.length||g.excAll){
     const es=g.exc.length?join(g.exc):"各科";
@@ -1525,7 +1525,7 @@ function gradeAdviceOptions(s){
     const ss=join(g.strong);
     out=[ss+"表現亮眼，繼續整理重點。",ss+"是強項，穩穩保持就好。",ss+"表現亮眼，挑戰難題。"];
   }else if(g.rankDown){
-    out=["最近成績退步，每天複習、錯題訂正。","成績退步，不懂就當天問清楚。","成績退步，先把作業寫完再複習。"];
+    out=["成績還有進步空間，每天複習、錯題訂正。","成績可以再往前一點，不懂就當天問。","成績慢慢累積，先把作業寫完再複習。"];
   }else if(academicWeak){
     out=["基礎還要補，先寫基本題、錯題訂正。","學習方法還要調整，不懂就當天問。"];
   }else if(g.stable){
@@ -1552,19 +1552,19 @@ function gradeShortAdviceOptions(s){
   const join=a=>a.slice(0,2).join("、")+(a.length>2?"等科":"");
   if(g.alert.active){
     const as=gradeAlertSubjText(g.alert.subs);
-    const neg=as+(g.alert.many?"等科吃力":"比較吃力");
+    const neg=as+(g.alert.many?"等科還需要多練習":"還需要多練習");
     if(g.positive&&!g.severe)return[g.positive+"；"+neg+"，先補基礎。"];
     return[neg+"，先補基礎。",neg+"，錯題訂正。"];
   }
   if(g.weak.length){
     const ws=join(g.weak);
     const pos=g.exc.length?join(g.exc)+(g.always?"一直優秀":"優秀"):g.up.length?join(g.up)+"進步":g.strong.length?join(g.strong)+"亮眼":"";
-    return pos?[pos+"；"+ws+"待加強，補基礎。"]:[ws+"待加強，錯題弄懂。"];
+    return pos?[pos+"；"+ws+"可以再多練習，補基礎。"]:[ws+"可以再多練習，錯題弄懂。"];
   }
   if(g.exc.length||g.excAll)return[(g.exc.length?join(g.exc):"各科")+(g.always?"一直優秀":"表現優秀")+"，穩穩保持。"];
   if(g.up.length)return[join(g.up)+"進步很多，保持節奏。"];
   if(g.strong.length)return[join(g.strong)+"表現亮眼，穩穩保持。"];
-  if(g.rankDown)return["最近成績退步，錯題當天訂正。"];
+  if(g.rankDown)return["成績還有進步空間，錯題當天訂正。"];
   if(g.stable)return["成績表現穩定，保持複習節奏。"];
   return gradeAdviceOptions(s).slice(0,2);
 }
@@ -1880,7 +1880,7 @@ const OBS_W={
 "上課交談":["上課慢慢專心，聊天次數少了","注意力慢慢收回課堂，有進步","上課專注程度逐步提升，交談情形減少"],
 "個性內向":["慢慢敢跟同學打招呼，自在多了","參加小組活動時比較放得開了","人際互動逐步增加，態度漸趨自在"],
 "缺乏動力":["慢慢找回學習動力，狀態回來了","從有興趣的地方開始，越來越投入","學習動力逐步恢復，狀態漸趨積極"],
-"偏科":["吃力的科目慢慢補，信心建立起來了","每一科都慢慢累積，整體越來越穩","弱科逐步加強，整體表現漸趨均衡"],
+"偏科":["需要多練習的科目慢慢補，信心建立起來了","每一科都慢慢累積，整體越來越穩","每一科都慢慢練習，整體會越來越穩"],
 "錯題檢討":["錯題會慢慢弄懂，下次比較有把握","訂正做得確實，進步很明顯","錯題檢討漸趨確實，學習成效提升"],
 "考試焦慮":["考試慢慢能平常心，發揮得出來","準備有節奏，考前比較安心了","考試心態漸趨平穩，表現逐步穩定"],
 "忘帶東西":["睡前會檢查書包，忘帶次數少了","東西慢慢準備齊全，早上從容多了","物品準備漸趨齊全，忘帶情形減少"],
@@ -1946,26 +1946,26 @@ function gradeAlertCommentFrags(s,formal){
   const as=gradeAlertSubjText(a.subs);
   /* 成績現況只放導師建議，評語不重複 */
   if(formal)return a.many?[
-    as+"等科都比較吃力，基礎還沒站穩",
-    "有幾科明顯跟不上，這學期學得比較辛苦",
-    as+"等科還在追趕進度，要認真面對",
-    "好幾科都卡住了，基礎要慢慢補回來"
+    as+"等科還需要多練習，基礎慢慢補起來",
+    "有幾科還需要多練習，每天多練一點",
+    as+"等科可以再多練習，慢慢累積",
+    "好幾科可以再多練習，基礎慢慢補起來"
   ]:[
-    as+"這學期比較吃力，基礎還沒站穩",
-    as+"明顯跟不上，學得比較辛苦",
-    as+"還在追趕進度，要認真面對",
-    as+"觀念還不夠清楚，考試常常卡住"
+    as+"還需要多練習，基礎慢慢補起來",
+    as+"還需要多練習，每天多練一點",
+    as+"可以再多練習，慢慢累積",
+    as+"觀念慢慢弄清楚，多練基本題"
   ];
   return a.many?[
-    as+"等科都比較吃力，基礎還沒站穩",
-    "有幾科明顯跟不上，這學期學得比較辛苦",
-    as+"等科還在追趕進度，需要認真面對",
-    "好幾科都卡住了，要認真面對"
+    as+"等科還需要多練習，基礎慢慢補起來",
+    "有幾科還需要多練習，每天多練一點",
+    as+"等科可以再多練習，慢慢累積",
+    "好幾科可以再多練習，慢慢累積"
   ]:[
-    as+"這學期比較吃力，基礎還沒站穩",
-    as+"明顯跟不上，學得比較辛苦",
-    as+"還在追趕進度，需要認真面對",
-    as+"觀念還不夠清楚，考試常常卡住"
+    as+"還需要多練習，基礎慢慢補起來",
+    as+"還需要多練習，每天多練一點",
+    as+"可以再多練習，慢慢累積",
+    as+"觀念慢慢弄清楚，多練基本題"
   ];
 }
 /* 趨勢進步/突出成績句供建議使用，不寫分數名次 */
@@ -1976,7 +1976,7 @@ function gradeTrendCommentFrags(s,formal){
   const up=upAll.filter(x=>!alertSubs.has(x));
   const upAlert=upAll.filter(x=>alertSubs.has(x));
   const strong=tags.filter(x=>x.kind==="strong"&&x.subj&&!alertSubs.has(x.subj)).map(x=>x.subj);
-  if(up.length){const u=up.slice(0,2).join("、");out.push(...(formal?[u+"進步很多，有下功夫",u+"慢慢追上來了，努力有了成果",u+"越學越順，進步看得見"]:[u+"進步很多，有下功夫",u+"慢慢追上來了，努力有了成果",u+"這學期往前走了一大步",u+"越學越順，進步看得見"]))}
+  if(up.length){const u=up.slice(0,2).join("、");out.push(...(formal?[u+"進步很多，有下功夫",u+"慢慢進步，努力有了成果",u+"越學越順，進步看得見"]:[u+"進步很多，有下功夫",u+"慢慢進步，努力有了成果",u+"這學期往前走了一大步",u+"越學越順，進步看得見"]))}
   /* 進步但仍在警示的科目只說有往前走，不說進步很多/越學越順，免得和吃力提醒打架 */
   if(upAlert.length){const u=upAlert.slice(0,2).join("、");out.push(u+"比之前有往前走",u+"比之前好一點")}
   if(strong.length){const u=strong.slice(0,2).join("、");out.push(...(formal?[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]:[u+"表現亮眼，是你的強項",u+"學得很有把握，表現突出"]))}
@@ -2008,7 +2008,7 @@ function gradePositiveBalanceFrags(s,formal){
   const up=upAll.filter(x=>!alertSubs.has(x));
   const upAlert=upAll.filter(x=>alertSubs.has(x));
   const strong=tags.filter(x=>x.kind==="strong"&&x.subj&&!alertSubs.has(x.subj)).map(x=>x.subj);
-  if(up.length){const u=up.slice(0,2).join("、");out.push(u+"進步很多",u+"有進步，努力看得見",u+"慢慢追上來了")}
+  if(up.length){const u=up.slice(0,2).join("、");out.push(u+"進步很多",u+"有進步，努力看得見",u+"慢慢進步了")}
   if(upAlert.length){const u=upAlert.slice(0,2).join("、");out.push(u+"比之前有往前走",u+"比之前好一點")}
   if(strong.length){const u=strong.slice(0,2).join("、");out.push(u+"表現亮眼",u+"是你的強項")}
   if(tags.some(x=>x.id==="up-all"))out.push("整體進步看得見","整體有往前走");
@@ -2205,7 +2205,7 @@ function gen(silent){
     
     /* 真人感：套話詞出現越多越扣分；有具體小事、句子長短不一加分 */
     ["繼續保持","值得肯定","越來越","慢慢","穩穩","進步很實在","本學期以來","未達預期","仍待加強","期許","逐步","漸趨","趨於","有所提升"].forEach(w=>{const c=t.split(w).length-1;if(c>1)score-=(c-1)*9});
-    ["本學期以來","未達預期","仍待加強","期許","盼穩","逐步","漸趨","趨於","有所提升","值得肯定"].forEach(w=>{if(t.includes(w))score-=60}); /* 公文詞直接淘汰，正式肯定也要像真人說話 */
+    ["本學期以來","未達預期","仍待加強","期許","盼穩","逐步","漸趨","趨於","有所提升","值得肯定","跟不上","吃力","卡住","還沒站穩","追趕進度"].forEach(w=>{if(t.includes(w))score-=60}); /* 公文詞直接淘汰，正式肯定也要像真人說話 */
     if(ef.length&&t.includes(ef[0].slice(0,8)))score+=12;
     if(parts.length>=2&&spread>=6)score+=5;
     const opKey=op.replace(nm,"");
