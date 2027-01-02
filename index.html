@@ -1644,6 +1644,71 @@ function gradeAdvice(s,rnd,usedText,commentText){
   const freshOpts=pool.filter(x=>!(usedText||"").includes(x));
   return rnd(freshOpts.length?freshOpts:pool);
 }
+/* 勾選的建議方向一定要出現在導師具體建議：
+   以前有成績趨勢時建議只寫成績、勾的 6 個方向全被蓋掉，老師看不到。
+   現在把勾選方向的短句併進建議（30 字內一次帶一至兩個，重按輪流換），
+   成績狀況仍只在建議、評語只寫日常生活，兩邊不混。 */
+function checkedAdviceFrags(tags){
+  return (tags||[]).flatMap(k=>{
+    const frags=(typeof SOCIAL_ADVICE!=="undefined"&&SOCIAL_ADVICE[k])||((K.find(x=>x[0]===k)||[]).slice(1));
+    return frags.map(f=>({k,full:f,short:String(f).split("，")[0]}));
+  }).filter(x=>x.short&&!/跟不上|吃力|老師覺得|老師相信/.test(x.short));
+}
+function adviceReflectsChecked(ba,tags){
+  if(!ba)return false;
+  if(checkedAdviceFrags(tags).some(x=>ba.includes(x.short.slice(0,6))))return true;
+  /* 人際表達的合併鼓勵句已明寫跟同學交流，就算已帶入，不再硬 append 一句重複 */
+  const social=(tags||[]).some(k=>typeof SOCIAL_K!=="undefined"&&SOCIAL_K.includes(k));
+  return social&&/同學/.test(ba)&&/交流|聊聊|分享|討論|發言|表達|互動/.test(ba);
+}
+/* 勾選的建議方向也要出現在評語內容裡（老師說導師建議部分寫在導師評語）：
+   評語後段帶一至兩個勾選方向，成績狀況仍只在導師具體建議、不進評語。 */
+function commentCheckedSentence(tags,rnd,prevC){
+  const frags=checkedAdviceFrags(tags).filter(x=>[...x.short].length>=5&&[...x.short].length<=14);
+  if(!frags.length)return{text:"",tags:[]};
+  const byTag=[...new Set(frags.map(x=>x.k))];
+  const pickTag=exclude=>{const pool=byTag.filter(k=>!exclude.includes(k));if(!pool.length)return"";const fresh=pool.filter(k=>!prevC||!checkedAdviceFrags([k]).some(f=>prevC.includes(f.short.slice(0,6))));return rnd(fresh.length?fresh:pool)};
+  const t1=pickTag([]);if(!t1)return{text:"",tags:[]};
+  const f1=rnd(frags.filter(x=>x.k===t1));
+  const t2=byTag.length>1?pickTag([t1]):"";
+  if(t2){
+    const f2=rnd(frags.filter(x=>x.k===t2));
+    const combo="下學期"+f1.short+"，也"+f2.short+"。";
+    if([...combo].length<=26)return{text:combo,tags:[t1,t2],shortText:"下學期"+[...f1.short].slice(0,9).join("")+"。"};
+  }
+  return{text:"下學期"+f1.short+"。",tags:[t1],shortText:"下學期"+[...f1.short].slice(0,9).join("")+"。"};
+}
+function mergeCheckedAdvice(ba,tags,rnd,prevA){
+  const frags=checkedAdviceFrags(tags);
+  if(!ba||!frags.length||adviceReflectsChecked(ba,tags))return{text:ba,tag:""};
+  const base=String(ba).replace(/。$/,"");
+  /* 成績差的處理常把 30 字佔滿，勾選方向擠不進去：
+     先把成績狀況縮短（意思不變、正負平衡保留），騰出空間給勾選方向 */
+  const compact=base
+    .replace(/進步很多|慢慢進步了|有進步，努力看得見/g,"進步")
+    .replace(/還需要多練習|可以再多練習|基礎慢慢補起來|觀念慢慢弄清楚|每天多練一點/g,"多練習")
+    .replace(/一直優秀，很少失常|一直優秀|表現優秀/g,"優秀")
+    .replace(/，先補基礎|，先練基本題|，錯題訂正|，每天練一點|，不懂就當天問/g,"");
+  const bases=[...new Set([base,compact])];
+  const cands=[];
+  frags.forEach(x=>{bases.forEach(base=>{
+    cands.push({k:x.k,text:base+"，"+x.short+"。"});
+    /* 成績句「狀況；負面，下一步。」把下一步換成勾選方向，狀況與平衡都保留 */
+    const parts=base.split("，");
+    /* 只換掉短的下一步行動；最後一段含「；」是成績狀況本身，換掉會把負面提醒刪掉 */
+    if(parts.length>=2&&[...parts[parts.length-1]].length<=7&&!parts[parts.length-1].includes("；"))cands.push({k:x.k,text:parts.slice(0,-1).join("，")+"，"+x.short+"。"});
+    const semi=base.split("；");
+    if(semi.length>=2&&semi[semi.length-1].includes("，"))cands.push({k:x.k,text:semi.slice(0,-1).join("；")+"；"+semi[semi.length-1].split("，")[0]+"，"+x.short+"。"});
+  })});
+  /* 平衡：優先挑看得出勾選方向的完整短句，不要只剩「慢慢複習」這種短尾巴 */
+  const specific=cands.filter(x=>[...x.text].length<=MAXA&&checkedAdviceFrags([x.k]).some(f=>x.text.includes(f.short)&&[...f.short].length>=6));
+  if(specific.length)cands.splice(0,cands.length,...specific);
+  const ok=[...new Map(cands.filter(x=>[...x.text].length<=MAXA&&x.text!==prevA).map(x=>[x.text,x])).values()];
+  if(!ok.length)return{text:ba,tag:""};
+  const fresh=ok.filter(x=>!prevA||!prevA.includes(x.text.slice(-8)));
+  const pick=rnd(fresh.length?fresh:ok);
+  return{text:pick.text,tag:pick.k};
+}
 /* 手寫建議保留時，成績建議句改在建議欄下方顯示，可一鍵合併加入，不覆蓋手寫 */
 function mergedAdvice(hand,trend){
   const h=(hand||"").trim();if(!h)return trend;
@@ -1683,10 +1748,12 @@ function regenAdvice(){
   flushEditor();
   const s=st[cur];if(!s)return;
   const usedText=st.filter((x,i)=>i!==cur).map(x=>(x.c||"")+" "+(x.a||"")).join("\n")+"\n"+(s.a||"");
-  const ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText,s.c||"");
+  let ba=gradeAdvice(s,a=>a[Math.floor(Math.random()*a.length)],usedText,s.c||"");
   if(!ba){alert("這位學生目前沒有成績建議句可產生，請先匯入成績或勾選趨勢標籤。");return}
+  const merged=mergeCheckedAdvice(ba,s.k||[],a=>a[Math.floor(Math.random()*a.length)],s.a||"");
+  if(merged.tag)ba=merged.text;
   s.a=ba;s.aSrc="auto";s.adopt=undefined;
-  note="導師建議已重新產生，成績狀況寫在建議（"+[...ba].length+" 字）。";
+  note="導師建議已重新產生，成績狀況寫在建議（"+[...ba].length+" 字）"+(merged.tag?"，勾選的「"+merged.tag+"」也已寫入。":"。");
   save();render(true);
 }
 function gradeHintSentence(s){
@@ -2537,6 +2604,26 @@ function gen(silent){
     if(poorGrades||weakSet.size)alts=alts.filter(x=>!x.includes("繼續保持"));
     best=alts.find(x=>x!==prevC&&len(x)<=MAX&&x.startsWith(nm))||best;
   }
+  /* 勾選的建議方向寫進評語內容：評語後段帶方向，成績狀況仍只在導師具體建議 */
+  let commentCheckedTags=[];
+  {
+    const allowed=(s.k||[]).filter(k=>!(poorGrades&&["持續保持","挑戰難題","挑戰自我","發揮專長","面對升學"].includes(k)));
+    if(allowed.length&&!adviceReflectsChecked(best,allowed)){
+      const dir=commentCheckedSentence(allowed,rnd,prevC);
+      if(dir.text){
+        if(len(best)+len(dir.text)<=MAX){best=best+dir.text;commentCheckedTags=dir.tags}
+        else{
+          /* 太長就換掉最後一句通用結尾，保留名字開頭與肯定句 */
+          const sents=best.split("。").filter(Boolean);
+          const trimmed=sents.slice(0,-1).join("。")+"。";
+          if(sents.length>=2&&len(trimmed)+len(dir.text)<=MAX){best=trimmed+dir.text;commentCheckedTags=dir.tags}
+          else if(len(sents[0]+"。")+len(dir.text)<=MAX){best=sents[0]+"。"+dir.text;commentCheckedTags=dir.tags}
+          else if(dir.shortText&&len(trimmed)+len(dir.shortText)<=MAX){best=trimmed+dir.shortText;commentCheckedTags=[dir.tags[0]]}
+          else if(dir.shortText&&len(sents[0]+"。")+len(dir.shortText)<=MAX){best=sents[0]+"。"+dir.shortText;commentCheckedTags=[dir.tags[0]]}
+        }
+      }
+    }else if(allowed.length)commentCheckedTags=allowed.filter(k=>adviceReflectsChecked(best,[k]));
+  }
   /* 導師具體建議（最多30字）：成績趨勢優先，其次勾選的建議方向。
      建議也要和評語、成績、優缺點對照：警示/弱科時不寫持續保持、挑戰難題；
      評語已肯定做到的事，不再建議他去做同一件事。 */
@@ -2615,15 +2702,33 @@ function gen(silent){
     if(!ba){const fb=fallbackAdvice;const fbOk=fb.filter(x=>dupPhrases(x,s.name,keyPhrases(best,s.name)).length===0);ba=rnd(fbOk.length?fbOk:fb);}
     if(len(ba)>MAXA)ba=[...ba].slice(0,MAXA-1).join("")+"。";
   }
-  if(!keepAdvice&&prevA&&ba===prevA){const altA=fallbackAdvice.find(x=>x!==prevA&&len(x)<=MAXA);if(altA)ba=altA}
+  /* 勾選的建議方向併進導師具體建議（成績句、前任建議、類型句都不再蓋掉勾選） */
+  let checkedTagUsed="";
+  if(!keepAdvice&&ba){
+    let allowedK=(s.k||[]).filter(k=>!adviceTagBlocked(k));
+    /* 評語已寫的方向，建議改帶其他勾選方向，兩欄不重複同一句 */
+    const otherK=allowedK.filter(k=>!commentCheckedTags.includes(k));
+    if(otherK.length)allowedK=otherK;
+    if(allowedK.length&&!adviceReflectsChecked(ba,allowedK)){
+      const merged=mergeCheckedAdvice(ba,allowedK,rnd,prevA);
+      if(merged.tag){ba=merged.text;checkedTagUsed=merged.tag}
+      else if(gradeUsed){
+        /* 成績句太長併不進去時，改挑最短的成績句再併，勾選方向優先出現 */
+        const shortGrade=gradeAdviceOptions(s).slice().sort((a,b)=>[...a].length-[...b].length).slice(0,12);
+        for(const g of shortGrade){const m=mergeCheckedAdvice(g,allowedK,rnd,prevA);if(m.tag){ba=m.text;checkedTagUsed=m.tag;break}}
+      }
+    }else if(allowedK.length)checkedTagUsed=allowedK.find(k=>adviceReflectsChecked(ba,[k]))||"";
+    if(checkedTagUsed&&SOCIAL_K.includes(checkedTagUsed))socialUsed=true;
+  }
+  if(!keepAdvice&&prevA&&ba===prevA&&!checkedTagUsed){const altA=fallbackAdvice.find(x=>x!==prevA&&len(x)<=MAXA);if(altA)ba=altA}
   s.c=best;s.cSrc="auto";s.ok=false;
   const dupsAll=dupPhrases(best,s.name,usedPhrases);const dups=dupsAll.length>=3?dupsAll:[];
   const dupNote=dups.length?"提醒：與全班重複用詞「"+dups.slice(0,3).join("、")+"」，可重按換說法。":"";
   if(keepAdvice){
-    note="已保留你手寫的導師建議，沒有覆蓋。"+(gradeHintSentence(s)?"成績建議句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
+    note="已保留你手寫的導師建議，沒有覆蓋。"+((s.k||[]).length?"勾選的建議方向不會自動寫進手寫建議，要用請先清空建議欄再產生。":"")+(gradeHintSentence(s)?"成績建議句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";s.adopt=undefined;
-    note=(alertFrags.length?"25分以下／多科不及格已在導師具體建議直接提醒，評語不寫成績，並避開學業高手句。":conflictWeakSet.size?"優點與待加強同時勾到同一方面，已柔和寫成正在進步中，沒有前後矛盾。":weakSet.size?"已避開與勾選缺點互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"建議裡負面提醒已配正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），建議未強制加正向平衡。":"")+(excFrags.length?"優秀已寫進導師具體建議，評語不重複。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用互評閃光點拼評語。":"")+(gradeUsed?"成績狀況已寫在導師具體建議（"+len(ba)+" 字），評語不重複成績。":"")+(socialUsed?"勾了人際表達，建議已寫成鼓勵多與同學交流。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語。":"")+dupNote;
+    note=(commentCheckedTags.length?"勾選的建議方向「"+commentCheckedTags.join("、")+"」已寫進評語內容"+((s.k||[]).length>commentCheckedTags.length?"，重按會輪流帶入其他勾選":"")+"。":"")+(alertFrags.length?"25分以下／多科不及格已在導師具體建議直接提醒，評語不寫成績，並避開學業高手句。":conflictWeakSet.size?"優點與待加強同時勾到同一方面，已柔和寫成正在進步中，沒有前後矛盾。":weakSet.size?"已避開與勾選缺點互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"建議裡負面提醒已配正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），建議未強制加正向平衡。":"")+(excFrags.length?"優秀已寫進導師具體建議，評語不重複。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用互評閃光點拼評語。":"")+(gradeUsed?"成績狀況已寫在導師具體建議（"+len(ba)+" 字），評語不重複成績。":"")+(checkedTagUsed?"勾選的建議「"+checkedTagUsed+"」已寫進導師具體建議"+((s.k||[]).length>1?"（30字內一次帶一至兩個方向，重按會輪流帶入其他勾選）":"")+"。":"")+(socialUsed&&checkedTagUsed&&!SOCIAL_K.includes(checkedTagUsed)?"勾了人際表達，建議已寫成鼓勵多與同學交流。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
