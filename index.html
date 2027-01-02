@@ -1660,12 +1660,26 @@ function gradeAdvice(s,rnd,usedText,commentText){
 function checkedAdviceFrags(tags){
   return (tags||[]).flatMap(k=>{
     const frags=(typeof SOCIAL_ADVICE!=="undefined"&&SOCIAL_ADVICE[k])||((K.find(x=>x[0]===k)||[]).slice(1));
-    return frags.map(f=>({k,full:f,short:String(f).split("，")[0]}));
+    return frags.map(f=>{
+      const full=String(f),parts=full.split("，");
+      let short=parts[0];
+      /* 只剩「慢慢來／當天問清楚／慢慢複習」這種短尾巴看不出勾了什麼：
+         第一小句太短或太空泛時用整句，明確的動作在後半句 */
+      const vague=/^(慢慢來|一步一步來|不用急|持續努力必見成果|不用給自己太大壓力|當天問清楚|慢慢複習|一步一步複習|先從有興趣的地方開始|替自己訂小目標|慢慢找回學習節奏)$/.test(short);
+      if(([...short].length<5||vague)&&parts.length>1)short=full;
+      /* 明確度：句中出現標籤字或具體動作詞的優先，空泛句扣分 */
+      const tagChars=[...new Set([...k].filter(c=>!"之的・3C".includes(c)))];
+      let score=tagChars.filter(c=>short.includes(c)).length*2;
+      if(/手機|目標|計畫|基礎|基本分|專注|專心|複習|作息|早睡|堅持|同學|交流|馬上問|聽課|運動|閱讀|檢查|訂正|作業|預習|單字|筆記|打招呼|發言|分享|討論|合作|服務|幹部|公物|升學|興趣|活動|家人|書包|桌面|時間|挑戰|責任|情緒|放鬆|祝福|家長/.test(short))score+=3;
+      if(vague||/^(慢慢|一步一步|持續努力|不用)/.test(short))score-=3;
+      return{k,full,short,score};
+    });
   }).filter(x=>x.short&&!/跟不上|吃力|老師覺得|老師相信/.test(x.short));
 }
 function adviceReflectsChecked(ba,tags){
   if(!ba)return false;
-  if(checkedAdviceFrags(tags).some(x=>ba.includes(x.short.slice(0,6))))return true;
+  /* 要完整短句出現才算帶入；「慢慢複習」這種短尾巴出現在成績句裡不算勾選已採納 */
+  if(checkedAdviceFrags(tags).some(x=>[...x.short].length>=5&&ba.includes(x.short)))return true;
   /* 人際表達的合併鼓勵句已明寫跟同學交流，就算已帶入，不再硬 append 一句重複 */
   const social=(tags||[]).some(k=>typeof SOCIAL_K!=="undefined"&&SOCIAL_K.includes(k));
   return social&&/同學/.test(ba)&&/交流|聊聊|分享|討論|發言|表達|互動/.test(ba);
@@ -1676,15 +1690,18 @@ function commentCheckedSentence(tags,rnd,prevC){
   const frags=checkedAdviceFrags(tags).filter(x=>[...x.short].length>=5&&[...x.short].length<=14);
   if(!frags.length)return{text:"",tags:[]};
   const byTag=[...new Set(frags.map(x=>x.k))];
-  const pickTag=exclude=>{const pool=byTag.filter(k=>!exclude.includes(k));if(!pool.length)return"";const fresh=pool.filter(k=>!prevC||!checkedAdviceFrags([k]).some(f=>prevC.includes(f.short.slice(0,6))));return rnd(fresh.length?fresh:pool)};
+  const pickTag=exclude=>{const pool=byTag.filter(k=>!exclude.includes(k));if(!pool.length)return"";const fresh=pool.filter(k=>!prevC||!checkedAdviceFrags([k]).some(f=>prevC.includes(f.short)));return rnd(fresh.length?fresh:pool)};
+  /* 每個標籤只挑看得出勾選內容的說法，不挑空泛短尾巴 */
+  const pickFrag=k=>{const pool=frags.filter(x=>x.k===k);const top=Math.max(...pool.map(x=>x.score||0));const best=pool.filter(x=>(x.score||0)>=top-2);const fresh=best.filter(x=>!prevC||!prevC.includes(x.short));return rnd(fresh.length?fresh:best)};
   const t1=pickTag([]);if(!t1)return{text:"",tags:[]};
-  const f1=rnd(frags.filter(x=>x.k===t1));
-  /* 短版挑最短的完整方向句，不切斷詞（舊版切 9 字會變「展現自己的專」） */
-  const shortest=[...frags].sort((a,b)=>[...a.short].length-[...b.short].length)[0];
+  const f1=pickFrag(t1);
+  /* 短版用同一個標籤最短的明確方向句，不再全域挑最短，
+     免得每次都變成「當天問清楚」那一類短尾巴 */
+  const shortest=frags.filter(x=>x.k===t1&&(x.score||0)>=(f1.score||0)-1).sort((a,b)=>[...a.short].length-[...b.short].length)[0]||f1;
   const shortText="下學期"+shortest.short+"。";
   const t2=byTag.length>1?pickTag([t1]):"";
   if(t2){
-    const f2=rnd(frags.filter(x=>x.k===t2));
+    const f2=pickFrag(t2);
     const combo="下學期"+f1.short+"，也"+f2.short+"。";
     if([...combo].length<=26)return{text:combo,tags:[t1,t2],shortText,shortTag:shortest.k};
   }
@@ -2621,7 +2638,7 @@ function gen(silent){
   /* 優點、缺點・待加強、建議・下一步三區都要被採納進評語內容：
      待加強柔和寫成正在進步中，建議方向寫在評語後段，成績狀況仍只在導師具體建議。
      50 字塞不下時縮短優點/結尾/方向句，絕不把待加強句整句刪掉（舊版就是這樣被擠掉的）。 */
-  let commentCheckedTags=[];
+  let commentCheckedTags=[],commentWeakTags=[];
   {
     const weakCores=[];
     (s.w||[]).forEach(k=>{
@@ -2647,8 +2664,100 @@ function gen(silent){
         .forEach(k=>{[...(NAT[k]||[]),...((S.find(x=>x[0]===k)||[]).slice(1))].filter(keepStrengthFrag).forEach(t=>pool.push(t))});
       return pool.sort((a,b)=>len(a)-len(b))[0]||"";
     };
+    const allowedK0=(s.k||[]).filter(k=>!(poorGrades&&["持續保持","挑戰難題","挑戰自我","發揮專長","面對升學"].includes(k)));
+    const usableStrengthTags=(s.s||[]).filter(k=>!strengthTagBlocked(k)&&!(hasGrade&&(k==="成績進步"||academicExpertTags.has(k))));
+    /* 勾很多時評語要看得出對應：舊版只帶一個待加強、一個方向，
+       開頭還常是沒勾的通用讚美（做事踏實、整體穩定），老師看起來像無關。
+       改成用勾選標籤的明確短句重組：優點一句＋待加強兩項＋建議兩項，
+       50 字塞不下全部勾選，重按輪流換其他勾選；沒勾優點就不編讚美句。 */
+    let structuredChecked=false;
+    if((s.w||[]).length>=2||allowedK0.length>=2||((s.w||[]).length&&allowedK0.length)){
+      const firstClause=t=>String(t||"").split("，")[0].replace(/^這學期/,"").replace(/。$/,"");
+      const cleanPool=vs=>[...new Set(vs.map(firstClause).filter(t=>len(t)>=5&&len(t)<=14&&!/逐步|漸趨|趨於|逐漸|跟不上|吃力|卡住|老師覺得|老師相信|成績|優秀|分數/.test(t)&&!((poorGrades||hasGrade)&&/進步|跟得上/.test(t))))];
+      /* 只留看得出標籤內容的短句：「替自己訂目標」看不出考前玩手遊，不用 */
+      const explicitPool=(k,pool)=>{
+        if(pool.length<=1)return pool;
+        const tagChars=[...new Set([...k].filter(c=>!"之的・".includes(c)))];
+        const scored=pool.map(t=>({t,score:tagChars.filter(c=>t.includes(c)).length*2+(/手機|動力|堅持|放空|精神|專注|作業|遲到|情緒|同學|目標|作息|出席|時間|閱讀|筆記|錯題|考試|禮貌|參與|發言|自信|整理|運動|遊戲|熬夜|請假|焦躁|拖延|預習|方法|態度|基礎|檢查|訂正|合作|服務|幹部|細心|負責|認真|專心|聽課|複習|計畫|開口|先後順序|幫忙|熱心/.test(t)?2:0)}));
+        const top=Math.max(...scored.map(x=>x.score));
+        /* 絕對門檻：完全看不出標籤的截斷句（誰功課不懂、話不多）不用 */
+        const kept=scored.filter(x=>x.score>=2&&x.score>=top-4).map(x=>x.t);
+        return kept.length?kept:scored.filter(x=>x.score===top).map(x=>x.t);
+      };
+      const weakPool=k=>{
+        if(conflictWeakSet.has(k))return explicitPool(k,cleanPool(SOFT_CONFLICT[k]||[]));
+        const o=OBS_W[k];
+        const vs=o?[o[0],o[1]]:[...(NAT[k]||[]),...((W.find(x=>x[0]===k)||[]).slice(1))];
+        const pool=cleanPool(vs);
+        return explicitPool(k,pool.length?pool:cleanPool([...(NAT[k]||[]),...((W.find(x=>x[0]===k)||[]).slice(1))]));
+      };
+      const strengthPool=k=>explicitPool(k,cleanPool([...(NAT[k]||[]),...((S.find(x=>x[0]===k)||[]).slice(1))].filter(keepStrengthFrag)));
+      const concretePool=cleanPool([...eventFragsAll,...prevFragsAll,...peerFragsAll]);
+      const suggPool=k=>{
+        const pool=checkedAdviceFrags([k]).filter(x=>len(x.short)>=5&&len(x.short)<=14);
+        if(!pool.length)return[];
+        const top=Math.max(...pool.map(x=>x.score||0));
+        return [...new Set(pool.filter(x=>(x.score||0)>=top-2).map(x=>x.short))];
+      };
+      /* 句庫先算一次，不要在試算迴圈裡重算，免得產生變慢 */
+      const weakPools=new Map((s.w||[]).map(k=>[k,weakPool(k)]));
+      const suggPools=new Map(allowedK0.map(k=>[k,suggPool(k)]));
+      const strengthPools=new Map(usableStrengthTags.map(k=>[k,strengthPool(k)]));
+      const pickTags=(tags,count,pools)=>{
+        const order=sh(tags.slice());
+        /* 上一版出現過的標籤排後面，重按輪流帶入其他勾選 */
+        const seen=new Map(order.map(x=>[x,prevC&&(pools.get(x)||[]).some(f=>prevC.includes(f))?1:0]));
+        order.sort((a,b)=>seen.get(a)-seen.get(b));
+        return order.slice(0,count);
+      };
+      const pickFrag=pool=>{
+        if(!pool.length)return"";
+        const fresh=pool.filter(f=>!prevC||!prevC.includes(f));
+        /* 上一版的短句優先避開，但不能完全排除，否則只剩長句塞不下又退回通用句 */
+        const base=(fresh.length&&Math.random()<0.7)?fresh:pool;
+        /* 短一點比較塞得下兩項，但不要每次都同一句 */
+        const sorted=base.slice().sort((a,b)=>len(a)-len(b));
+        return rnd(sorted.slice(0,Math.min(4,sorted.length)));
+      };
+      let bestStructured=null,bestStructuredScore=-Infinity;
+      for(let trial=0;trial<160;trial++){
+        const wTags=pickTags(s.w||[],Math.min(2,(s.w||[]).length),weakPools);
+        const kTags=pickTags(allowedK0,Math.min(2,allowedK0.length),suggPools);
+        const sTag=usableStrengthTags.length?pickTags(usableStrengthTags,1,strengthPools)[0]:"";
+        const sFrag=(concretePool.length&&(!sTag||Math.random()<0.4))?pickFrag(concretePool):(sTag?pickFrag(strengthPools.get(sTag)||[]):"");
+        const wFrags=wTags.map(k=>pickFrag(weakPools.get(k)||[])).filter(Boolean);
+        const kFrags=kTags.map(k=>pickFrag(suggPools.get(k)||[])).filter(Boolean);
+        if((s.w||[]).length&&!wFrags.length)continue;
+        if(allowedK0.length&&!kFrags.length)continue;
+        /* 開頭可省略「這學期」、優點與待加強同句，省下字數讓三區都塞得進 50 字 */
+        const opener=rnd([nm+"這學期",nm+"這一學期",nm+"這學期裡",nm+"這一學期下來",nm]);
+        const weakPart=wFrags.join(rnd(["，","；"]));
+        const suggPart=kFrags.length?("下學期"+kFrags[0]+(kFrags[1]?(Math.random()<0.5?"，也":"，再")+kFrags[1]:"")+"。"):"";
+        let text="";
+        if(sFrag&&weakPart)text=opener+"，"+sFrag+"，"+weakPart+"。"+suggPart;
+        else if(sFrag)text=opener+"，"+sFrag+"。"+suggPart;
+        else if(weakPart)text=opener+"，"+weakPart+"。"+suggPart;
+        else continue;
+        if(len(text)>MAX||!text.startsWith(nm))continue;
+        let score=0;
+        score+=wFrags.length*30+kFrags.length*30+(sFrag?25:0)+(opener===nm?0:3);
+        score-=Math.abs(len(text)-44);score+=Math.random()*24; /* 重按換說法，不要每次都同一組 */
+        if(prevC&&text===prevC)score-=10000;
+        [...wFrags,...kFrags,sFrag].filter(Boolean).forEach(f=>{
+          if(prevC&&prevC.includes(f))score-=18;
+          if(usedText.includes(f))score-=8;
+        });
+        if(score>bestStructuredScore){bestStructuredScore=score;bestStructured={text,wTags:wTags.slice(0,wFrags.length),kTags:kTags.slice(0,kFrags.length)}}
+      }
+      if(bestStructured){
+        best=bestStructured.text;
+        commentWeakTags=bestStructured.wTags;
+        commentCheckedTags=bestStructured.kTags;
+        structuredChecked=true;
+      }
+    }
     /* 保險：候選全被字數淘汰走通用句時，待加強也要補回來 */
-    if(weakSet.size&&!hasWeakIn(best)){
+    if(!structuredChecked&&weakSet.size&&!hasWeakIn(best)){
       const wfShort=shortWeakFrag();
       if(wfShort){
         const sents=best.split("。").filter(Boolean);
@@ -2656,9 +2765,9 @@ function gen(silent){
         best=len(cand)<=MAX?cand:nm+"這學期，"+(shortStrengthFrag()||"做事踏實")+"。"+wfShort+"。";
       }
     }
-    const allowed=(s.k||[]).filter(k=>!(poorGrades&&["持續保持","挑戰難題","挑戰自我","發揮專長","面對升學"].includes(k)));
+    const allowed=allowedK0;
     /* 待加強句本身含「發言/交流」等詞不能算建議方向已採納，必須有明確的下學期方向句 */
-    if(allowed.length&&!/下學期/.test(best)){
+    if(!structuredChecked&&allowed.length&&!/下學期/.test(best)){
       const dir=commentCheckedSentence(allowed,rnd,prevC);
       if(dir.text){
         const sents=best.split("。").filter(Boolean);
@@ -2685,7 +2794,7 @@ function gen(silent){
           }
         }
       }
-    }else if(allowed.length)commentCheckedTags=allowed.filter(k=>adviceReflectsChecked(best,[k]));
+    }else if(!structuredChecked&&allowed.length)commentCheckedTags=allowed.filter(k=>adviceReflectsChecked(best,[k]));
   }
   /* 導師具體建議（最多30字）：成績趨勢優先，其次勾選的建議方向。
      建議也要和評語、成績、優缺點對照：警示/弱科時不寫持續保持、挑戰難題；
@@ -2791,7 +2900,7 @@ function gen(silent){
     note="已保留你手寫的導師建議，沒有覆蓋。"+((s.k||[]).length?"勾選的建議方向不會自動寫進手寫建議，要用請先清空建議欄再產生。":"")+(gradeHintSentence(s)?"成績建議句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";s.adopt=undefined;
-    note=(commentCheckedTags.length?"勾選的建議方向「"+commentCheckedTags.join("、")+"」已寫進評語內容"+((s.k||[]).length>commentCheckedTags.length?"，重按會輪流帶入其他勾選":"")+"。":"")+(alertFrags.length?"25分以下／多科不及格已在導師具體建議直接提醒，評語不寫成績，並避開學業高手句。":conflictWeakSet.size?"優點與待加強同時勾到同一方面，已柔和寫成正在進步中，沒有前後矛盾。":weakSet.size?"勾選的缺點・待加強已柔和寫進評語，並避開互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"建議裡負面提醒已配正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），建議未強制加正向平衡。":"")+(excFrags.length?"優秀已寫進導師具體建議，評語不重複。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用互評閃光點拼評語。":"")+(gradeUsed?"成績狀況已寫在導師具體建議（"+len(ba)+" 字），評語不重複成績。":"")+(checkedTagUsed?"勾選的建議「"+checkedTagUsed+"」已寫進導師具體建議"+((s.k||[]).length>1?"（30字內一次帶一至兩個方向，重按會輪流帶入其他勾選）":"")+"。":"")+(socialUsed&&checkedTagUsed&&!SOCIAL_K.includes(checkedTagUsed)?"勾了人際表達，建議已寫成鼓勵多與同學交流。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語。":"")+dupNote;
+    note=(commentCheckedTags.length?"勾選的建議方向「"+commentCheckedTags.join("、")+"」已寫進評語內容"+((s.k||[]).length>commentCheckedTags.length?"，重按會輪流帶入其他勾選":"")+"。":"")+(alertFrags.length?"25分以下／多科不及格已在導師具體建議直接提醒，評語不寫成績，並避開學業高手句。":conflictWeakSet.size?"優點與待加強同時勾到同一方面，已柔和寫成正在進步中，沒有前後矛盾。":weakSet.size?(commentWeakTags.length?"待加強「"+commentWeakTags.join("、")+"」已柔和寫進評語"+((s.w||[]).length>commentWeakTags.length?"，重按會輪流帶入其他勾選":"")+"。":"勾選的缺點・待加強已柔和寫進評語，並避開互相矛盾的優點與建議說法。"):"")+(needPositiveBalance?"建議裡負面提醒已配正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），建議未強制加正向平衡。":"")+(excFrags.length?"優秀已寫進導師具體建議，評語不重複。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用互評閃光點拼評語。":"")+(gradeUsed?"成績狀況已寫在導師具體建議（"+len(ba)+" 字），評語不重複成績。":"")+(checkedTagUsed?"勾選的建議「"+checkedTagUsed+"」已寫進導師具體建議"+((s.k||[]).length>1?"（30字內一次帶一至兩個方向，重按會輪流帶入其他勾選）":"")+"。":"")+(socialUsed&&checkedTagUsed&&!SOCIAL_K.includes(checkedTagUsed)?"勾了人際表達，建議已寫成鼓勵多與同學交流。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
