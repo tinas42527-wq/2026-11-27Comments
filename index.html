@@ -138,7 +138,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--tx);font-weight:600;fo
         <details id="gradeImp" class="subPanel">
       <summary>📈 匯入成績 Excel（趨勢放導師建議）</summary>
       <div><span class="gradePill" id="gradePill">尚未匯入成績</span></div>
-      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出，並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；成績狀況寫在「導師具體建議」（30 字內），評語不重複成績，也不寫分數排名；25 分以下或多科不及格會在建議直接提醒，負面提醒會配一句正向成績平衡，除非 4 科不及格或總分倒數 5 名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
+      <p class="hint">一張表一次段考、多表自動找共同科目，依座號對應；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目都會列出（及格且名次在前段的科目不標待加強），並分析各科與總分名次變化（名次只顯示給老師看，不寫進評語與建議）。成績不進備份檔；成績狀況寫在「導師具體建議」（30 字內），評語不重複成績，也不寫分數排名；25 分以下或多科不及格會在建議直接提醒，負面提醒會配一句正向成績平衡，除非 4 科不及格或總分倒數 5 名。☁️ 雲端同步已自動開啟，不用填識別碼：匯入後自動上傳成績趨勢，換裝置開頁自動還原。</p>
       <div class="row" style="margin-top:4px">
         <button class="b" style="width:100%" onclick="importGrades()">📂 選擇成績 Excel 匯入</button>
       </div>
@@ -1437,19 +1437,22 @@ async function parseGradesXlsx(file){
       const vals=Object.entries(row);
       const seat=vals.find(([,v])=>String(v).trim()==="座號");
       const subs=vals.map(([ci,v])=>[ci,gradeSubjectName(v)]).filter(([,v])=>v);
-      if(seat&&subs.length>=2){hi=ri;seatCol=Number(seat[0]);subs.forEach(([ci,v])=>{if(subCols[v]==null)subCols[v]=Number(ci)});
+      if(seat&&subs.length>=2){hi=ri;seatCol=Number(seat[0]);const subExact={};subs.forEach(([ci,v])=>{const exact=String(row[ci]||"").trim().replace(/\s+/g,"")===v;/* 英文與英聽同表時用英文欄，不讓別名欄先佔走分數 */if(subCols[v]==null||(exact&&!subExact[v])){subCols[v]=Number(ci);subExact[v]=exact}});
         const nm=vals.find(([,v])=>String(v).trim()==="姓名");nameCol=nm?Number(nm[0]):-1;}
     });
     if(hi<0)continue;
-    const students={};
+    const students={};let dupSeats=0;
     sh.rows.slice(hi+1).forEach(row=>{
       const seat=Number(row[seatCol]);if(!seat||seat>200)return;
       const scores={};let any=false;
       for(const[sub,ci]of Object.entries(subCols)){const v=parseFloat(row[ci]);if(Number.isFinite(v)){scores[sub]=v;any=true}}
-      if(any)students[seat]={name:nameCol>=0?String(row[nameCol]||"").trim():"",scores};
+      if(!any)return;
+      /* 同座號出現兩列不默默覆蓋：保留第一列並計數，匯入訊息會提醒老師檢查 */
+      if(students[seat]){dupSeats++;return}
+      students[seat]={name:nameCol>=0?String(row[nameCol]||"").trim():"",scores};
     });
     const realSubs=Object.keys(subCols).filter(s=>Object.values(students).some(x=>x.scores[s]!=null));
-    if(Object.keys(students).length&&realSubs.length)exams.push({name:sh.name,students,subjects:realSubs});
+    if(Object.keys(students).length&&realSubs.length)exams.push({name:sh.name,students,subjects:realSubs,dupSeats});
   }
   if(!exams.length)throw new Error("找不到成績表（需要「座號」與科目欄位）");
   return exams;
@@ -1497,13 +1500,17 @@ function buildGradeTrends(exams){
        警示標籤只給老師看；導師具體建議誠懇提醒，但不寫分數。 */
     const critical=subjects.filter(s=>ls.scores[s]<=25).sort((a,b)=>ls.scores[a]-ls.scores[b]);
     const fail=low.slice().sort((a,b)=>ls.scores[a]-ls.scores[b]);
-    /* 待加強＝退步∪低分，依目前分數低到高排（最弱的先寫進建議），同分再比退步幅度；不顯示分數 */
-    const weak=[...new Set([...down,...low])].sort((a,b)=>(ls.scores[a]-ls.scores[b])||((deltas[a]||0)-(deltas[b]||0)));
     /* 名次變化：delta>0 代表名次往前（數字變小）；變化達 3 名才做標籤，明細另列全部 */
     const rankInfo={total:null,subj:{}};
     const mkRank=(from,to)=>to==null?null:{from:multi?(from==null?null:from):null,to,delta:(multi&&from!=null)?from-to:null};
     rankInfo.total=mkRank(firstRanks.total[seat],lastRanks.total[seat]);
     subjects.forEach(sub=>{const r=mkRank(firstRanks.subj[sub][seat],lastRanks.subj[sub][seat]);if(r)rankInfo.subj[sub]=r});
+    /* 待加強＝低分，或退步且不在前段。及格又名次在前三分之一（至少前5名）只是分數退一點，
+       不標待加強——例如英文及格、全班第5名，不能因為退步8分就說待加強。80分以上同理。
+       依目前分數低到高排（最弱的先寫進建議），同分再比退步幅度；不顯示分數 */
+    const frontRank=sub=>{const n=Object.values(last.students).filter(x=>x.scores[sub]!=null).length;return Math.max(5,Math.ceil(n/3))};
+    const weakDown=down.filter(s=>ls.scores[s]<80&&!(ls.scores[s]>=60&&rankInfo.subj[s]&&rankInfo.subj[s].to<=frontRank(s)));
+    const weak=[...new Set([...weakDown,...low])].sort((a,b)=>(ls.scores[a]-ls.scores[b])||((deltas[a]||0)-(deltas[b]||0)));
     const rankUpSubs=subjects.filter(sub=>rankInfo.subj[sub]&&rankInfo.subj[sub].delta>=3).sort((a,b)=>rankInfo.subj[b].delta-rankInfo.subj[a].delta);
     const rankDownSubs=subjects.filter(sub=>rankInfo.subj[sub]&&rankInfo.subj[sub].delta<=-3).sort((a,b)=>rankInfo.subj[a].delta-rankInfo.subj[b].delta);
     const tags=[];
@@ -1544,8 +1551,10 @@ async function importGrades(){
         if(created){cur=0;save()}
       }
       const matched=st.filter(s=>gradeFor(s)).length;
+      const nameMismatch=st.filter(s=>{const g=gradeFor(s);return g&&g.name&&s.name&&g.name!==s.name});
+      const dupSeats=exams.reduce((a,e)=>a+(e.dupSeats||0),0);
       gradeMsgUI();flushEditor();render(true);
-      const baseMsg="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。";
+      const baseMsg="已匯入 "+Object.keys(gradeData.bySeat).length+" 人成績趨勢（共同科目："+gradeData.subjects.join("、")+"），對應名單 "+matched+" 人。"+(nameMismatch.length?"⚠ 有 "+nameMismatch.length+" 人座號姓名與名單不同（"+nameMismatch.slice(0,5).map(s=>s.no+"號").join("、")+(nameMismatch.length>5?"等":"")+"），請檢查座號是否錯位。":"")+(dupSeats?"⚠ 成績檔有 "+dupSeats+" 列重複座號，已保留第一列，請檢查。":"");
       if(m)m.textContent=baseMsg+"正在自動上傳成績趨勢…";
       const ok=await uploadGradesCloud(true);
       if(m)m.textContent=baseMsg+(ok?"☁️ 已自動上傳成績趨勢 "+fmtHM(gradeData.cloudAt)+"，換裝置開頁會自動還原。":"⚠ 自動上傳失敗，成績已存本機，請按下方「上傳成績趨勢」重試。");
@@ -1670,13 +1679,16 @@ function commentCheckedSentence(tags,rnd,prevC){
   const pickTag=exclude=>{const pool=byTag.filter(k=>!exclude.includes(k));if(!pool.length)return"";const fresh=pool.filter(k=>!prevC||!checkedAdviceFrags([k]).some(f=>prevC.includes(f.short.slice(0,6))));return rnd(fresh.length?fresh:pool)};
   const t1=pickTag([]);if(!t1)return{text:"",tags:[]};
   const f1=rnd(frags.filter(x=>x.k===t1));
+  /* 短版挑最短的完整方向句，不切斷詞（舊版切 9 字會變「展現自己的專」） */
+  const shortest=[...frags].sort((a,b)=>[...a.short].length-[...b.short].length)[0];
+  const shortText="下學期"+shortest.short+"。";
   const t2=byTag.length>1?pickTag([t1]):"";
   if(t2){
     const f2=rnd(frags.filter(x=>x.k===t2));
     const combo="下學期"+f1.short+"，也"+f2.short+"。";
-    if([...combo].length<=26)return{text:combo,tags:[t1,t2],shortText:"下學期"+[...f1.short].slice(0,9).join("")+"。"};
+    if([...combo].length<=26)return{text:combo,tags:[t1,t2],shortText,shortTag:shortest.k};
   }
-  return{text:"下學期"+f1.short+"。",tags:[t1],shortText:"下學期"+[...f1.short].slice(0,9).join("")+"。"};
+  return{text:"下學期"+f1.short+"。",tags:[t1],shortText,shortTag:shortest.k};
 }
 function mergeCheckedAdvice(ba,tags,rnd,prevA){
   const frags=checkedAdviceFrags(tags);
@@ -1862,10 +1874,12 @@ function renderGradeHTML(s){
     if(shown.length)rankLine=`<p class="hint" style="margin:6px 0 0">🏅 名次變化（只給老師看，不寫進評語與建議）：${esc(shown.join("・"))}</p>`;
   }
   const alertInfo=gradeAlertInfo(s);
+  /* 座號對應檢查：成績檔同座號姓名與名單不同就明說，避免錯位還不知道 */
+  const nameLine=(g.name&&s.name&&g.name!==s.name)?`<p class="hint" style="margin:6px 0 0;color:#b42318;font-weight:700">⚠ 座號對應可能錯位：成績檔 ${esc(s.no)} 號是「${esc(g.name)}」，名單是「${esc(s.name)}」，請確認座號是否對錯人。</p>`:"";
   const alertLine=alertInfo.active?`<p class="hint" style="margin:6px 0 0;color:#b42318;font-weight:700">⚠ 直接提醒（只給老師看）：${esc(alertInfo.critical.length?alertInfo.critical.join("、")+"在25分以下":"")}${alertInfo.critical.length&&alertInfo.many?"；":""}${alertInfo.many?"多科不及格（"+esc(alertInfo.fail.join("、"))+"）":""}。導師具體建議會誠懇提醒成績狀況，不寫分數；點警示標籤可取消。</p>`:"";
   return `<div class="peerBox" style="background:var(--acs)"><h4><span>📈 成績趨勢</span></h4>
-  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出，並分析各科與總分名次變化。成績狀況寫在「導師具體建議」（30 字內），評語不重複成績，也不寫分數排名；25 分以下或多科不及格會在建議直接提醒，負面提醒會配一句正向成績平衡，除非4科不及格或總分倒數5名。手寫建議不會被覆蓋，成績建議句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=5?"":gradeData&&gradeData.v>=4?"⚠ 這是舊版趨勢，還沒有25分以下／多科不及格警示，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
-  <div class="tags">${chips}</div>${alertLine}${rankLine}</div>`;
+  <p class="hint" style="margin:0 0 6px">自動預勾，點一下可取消；所有主要科目一起檢查，進步、退步、低分與一直優秀的科目全列出（及格且名次在前段不標待加強），並分析各科與總分名次變化。成績狀況寫在「導師具體建議」（30 字內），評語不重複成績，也不寫分數排名；25 分以下或多科不及格會在建議直接提醒，負面提醒會配一句正向成績平衡，除非4科不及格或總分倒數5名。手寫建議不會被覆蓋，成績建議句會顯示在建議欄下方，可一鍵加入。${gradeData&&gradeData.v>=5?"":gradeData&&gradeData.v>=4?"⚠ 這是舊版趨勢，還沒有25分以下／多科不及格警示，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=3?"⚠ 這是舊版趨勢，還沒有一直優秀的科目，請重新匯入成績 Excel 一次。":gradeData&&gradeData.v>=2?"⚠ 這是舊版趨勢，還沒有名次變化與一直優秀的科目，請重新匯入成績 Excel 一次。":"⚠ 這是舊版趨勢，只挑了部分科目，請重新匯入成績 Excel 一次才會全部顯示。"}</p>
+  <div class="tags">${chips}</div>${nameLine}${alertLine}${rankLine}</div>`;
 }
 
 /* 具體事件：勾了就寫成有畫面的句子，學生一看就知道是寫他的 */
@@ -2518,7 +2532,7 @@ function gen(silent){
     :warm?["就這樣保持下去就好。","下學期也這樣穩穩的。","辛苦了，繼續加油。","這樣很好，繼續下去。","慢慢來，會越來越好。","下學期繼續這樣就很好。","保持下去，你做得很好。","一步一步來，會越來越順。",""]
     :["保持這個節奏就好。","慢慢進步就好。","下學期繼續這樣。","就這樣往前走。","下學期也這樣就很好。",""];
   if(conflictWeakSet.size)closers=closers.filter(x=>!/保持/.test(x)); /* 還在進步中，不寫保持下去免得打架 */
-  let best=null,bs=-Infinity;
+  let best=null,bs=-Infinity,bestMeta=null; /* 記住最佳候選用了哪句優點/待加強，後段保證三區都留得住 */
   for(let n=0;n<400;n++){
     /* 成績只寫導師建議：評語不選成績/學業專長優點，也不寫趨勢句 */
     const sf=sh(s.s.filter(k=>!(hasGrade&&(k==="成績進步"||academicExpertTags.has(k))))).map(k=>frag(S,k)).filter(Boolean);
@@ -2595,7 +2609,7 @@ function gen(silent){
     if(usedText.includes(t.slice(0,12)))score-=40;
     if(prevC&&t===prevC)score-=10000; /* 與目前評語一字不差，直接淘汰 */
     else if(prevC)score-=dupPhrases(t,s.name,keyPhrases(prevC,s.name)).length*35; /* 與目前版共用詞組越多扣越多，逼出不同說法 */
-    if(score>bs){bs=score;best=t}
+    if(score>bs){bs=score;best=t;bestMeta={sFrag:sf[0]||ef[0]||pf[0]||peerF[0]||"",wFrag:wf[0]||"",wSoft:!!(wfEntries[0]&&wfEntries[0].soft)}}
   }
   if(!best)best=hasGrade?nm+"這學期做事踏實，態度實在。":nm+"這學期一步一步來，進步看得見。";
   if(prevC&&best===prevC){
@@ -2604,22 +2618,71 @@ function gen(silent){
     if(poorGrades||weakSet.size)alts=alts.filter(x=>!x.includes("繼續保持"));
     best=alts.find(x=>x!==prevC&&len(x)<=MAX&&x.startsWith(nm))||best;
   }
-  /* 勾選的建議方向寫進評語內容：評語後段帶方向，成績狀況仍只在導師具體建議 */
+  /* 優點、缺點・待加強、建議・下一步三區都要被採納進評語內容：
+     待加強柔和寫成正在進步中，建議方向寫在評語後段，成績狀況仍只在導師具體建議。
+     50 字塞不下時縮短優點/結尾/方向句，絕不把待加強句整句刪掉（舊版就是這樣被擠掉的）。 */
   let commentCheckedTags=[];
   {
+    const weakCores=[];
+    (s.w||[]).forEach(k=>{
+      const o=OBS_W[k]||[],w=(W.find(x=>x[0]===k)||[]).slice(1),nat=NAT[k]||[],soft=SOFT_CONFLICT[k]||[];
+      [...o,...w,...nat,...soft].forEach(t=>{weakCores.push(String(t).slice(0,6));weakCores.push(String(t).slice(-6))});
+      pdfMatchedTypes(s).forEach(t=>t.wf.filter(x=>x[0]===k).forEach(x=>weakCores.push(x[1].slice(0,6))));
+    });
+    if(bestMeta&&bestMeta.wFrag)weakCores.push(bestMeta.wFrag.slice(0,6),bestMeta.wFrag.slice(-6));
+    const hasWeakIn=t=>!weakSet.size||weakCores.some(c=>c&&t.includes(c));
+    const shortWeakFrag=()=>{
+      const pool=[];
+      (s.w||[]).forEach(k=>{
+        if(conflictWeakSet.has(k)){(SOFT_CONFLICT[k]||[]).forEach(t=>pool.push(t));return}
+        const o=OBS_W[k];const vs=o?[o[0],o[1],...o.slice(3)]:[...(NAT[k]||[]),...((W.find(x=>x[0]===k)||[]).slice(1))];
+        vs.forEach(t=>pool.push(t));
+      });
+      const ok=pool.filter(t=>t&&!((poorGrades||hasGrade)&&/跟得上|進步|成績|優秀|狀態[^。]*穩|表現[^。]*穩/.test(t)));
+      return (ok.length?ok:pool).sort((a,b)=>len(a)-len(b))[0]||"";
+    };
+    const shortStrengthFrag=()=>{
+      const pool=[];
+      (s.s||[]).filter(k=>!strengthTagBlocked(k)&&!(hasGrade&&(k==="成績進步"||academicExpertTags.has(k))))
+        .forEach(k=>{[...(NAT[k]||[]),...((S.find(x=>x[0]===k)||[]).slice(1))].filter(keepStrengthFrag).forEach(t=>pool.push(t))});
+      return pool.sort((a,b)=>len(a)-len(b))[0]||"";
+    };
+    /* 保險：候選全被字數淘汰走通用句時，待加強也要補回來 */
+    if(weakSet.size&&!hasWeakIn(best)){
+      const wfShort=shortWeakFrag();
+      if(wfShort){
+        const sents=best.split("。").filter(Boolean);
+        const cand=sents[0]+"。"+wfShort+"。";
+        best=len(cand)<=MAX?cand:nm+"這學期，"+(shortStrengthFrag()||"做事踏實")+"。"+wfShort+"。";
+      }
+    }
     const allowed=(s.k||[]).filter(k=>!(poorGrades&&["持續保持","挑戰難題","挑戰自我","發揮專長","面對升學"].includes(k)));
-    if(allowed.length&&!adviceReflectsChecked(best,allowed)){
+    /* 待加強句本身含「發言/交流」等詞不能算建議方向已採納，必須有明確的下學期方向句 */
+    if(allowed.length&&!/下學期/.test(best)){
       const dir=commentCheckedSentence(allowed,rnd,prevC);
       if(dir.text){
-        if(len(best)+len(dir.text)<=MAX){best=best+dir.text;commentCheckedTags=dir.tags}
+        const sents=best.split("。").filter(Boolean);
+        const weakIdx=sents.findIndex(x=>weakCores.some(c=>c&&x.includes(c)));
+        /* 保留第一句（優點/具體事）與待加強句，只拿掉結尾與第二優點句 */
+        const coreSents=sents.filter((x,i)=>i===0||i===weakIdx);
+        const core=coreSents.join("。")+"。";
+        const tries=[
+          {t:best+dir.text,tags:dir.tags},
+          {t:core+dir.text,tags:dir.tags},
+          ...(dir.shortText?[{t:core+dir.shortText,tags:[dir.shortTag||dir.tags[0]]}]:[]),
+        ];
+        const hit=tries.find(x=>len(x.t)<=MAX&&hasWeakIn(x.t));
+        if(hit){best=hit.t;commentCheckedTags=hit.tags}
         else{
-          /* 太長就換掉最後一句通用結尾，保留名字開頭與肯定句 */
-          const sents=best.split("。").filter(Boolean);
-          const trimmed=sents.slice(0,-1).join("。")+"。";
-          if(sents.length>=2&&len(trimmed)+len(dir.text)<=MAX){best=trimmed+dir.text;commentCheckedTags=dir.tags}
-          else if(len(sents[0]+"。")+len(dir.text)<=MAX){best=sents[0]+"。"+dir.text;commentCheckedTags=dir.tags}
-          else if(dir.shortText&&len(trimmed)+len(dir.shortText)<=MAX){best=trimmed+dir.shortText;commentCheckedTags=[dir.tags[0]]}
-          else if(dir.shortText&&len(sents[0]+"。")+len(dir.shortText)<=MAX){best=sents[0]+"。"+dir.shortText;commentCheckedTags=[dir.tags[0]]}
+          /* 還塞不下就用短版三句重組：短優點＋短待加強＋短方向，三區都在 */
+          const sfShort=shortStrengthFrag(),wfShort=shortWeakFrag();
+          const dirShort=dir.shortText||dir.text;
+          const rebuilt=nm+"這學期，"+(sfShort||"做事踏實，態度實在")+"。"+(wfShort?wfShort+"。":"")+dirShort;
+          if(len(rebuilt)<=MAX&&hasWeakIn(rebuilt)){best=rebuilt;commentCheckedTags=[dir.shortTag||dir.tags[0]]}
+          else if(wfShort){
+            const rebuilt2=nm+"，"+(sfShort||"做事踏實")+"。"+wfShort+"。"+dirShort;
+            if(len(rebuilt2)<=MAX&&hasWeakIn(rebuilt2)){best=rebuilt2;commentCheckedTags=[dir.shortTag||dir.tags[0]]}
+          }
         }
       }
     }else if(allowed.length)commentCheckedTags=allowed.filter(k=>adviceReflectsChecked(best,[k]));
@@ -2728,7 +2791,7 @@ function gen(silent){
     note="已保留你手寫的導師建議，沒有覆蓋。"+((s.k||[]).length?"勾選的建議方向不會自動寫進手寫建議，要用請先清空建議欄再產生。":"")+(gradeHintSentence(s)?"成績建議句顯示在建議欄下方，可一鍵加入。":"")+dupNote;
   }else{
     s.a=ba;s.aSrc="auto";s.adopt=undefined;
-    note=(commentCheckedTags.length?"勾選的建議方向「"+commentCheckedTags.join("、")+"」已寫進評語內容"+((s.k||[]).length>commentCheckedTags.length?"，重按會輪流帶入其他勾選":"")+"。":"")+(alertFrags.length?"25分以下／多科不及格已在導師具體建議直接提醒，評語不寫成績，並避開學業高手句。":conflictWeakSet.size?"優點與待加強同時勾到同一方面，已柔和寫成正在進步中，沒有前後矛盾。":weakSet.size?"已避開與勾選缺點互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"建議裡負面提醒已配正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），建議未強制加正向平衡。":"")+(excFrags.length?"優秀已寫進導師具體建議，評語不重複。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用互評閃光點拼評語。":"")+(gradeUsed?"成績狀況已寫在導師具體建議（"+len(ba)+" 字），評語不重複成績。":"")+(checkedTagUsed?"勾選的建議「"+checkedTagUsed+"」已寫進導師具體建議"+((s.k||[]).length>1?"（30字內一次帶一至兩個方向，重按會輪流帶入其他勾選）":"")+"。":"")+(socialUsed&&checkedTagUsed&&!SOCIAL_K.includes(checkedTagUsed)?"勾了人際表達，建議已寫成鼓勵多與同學交流。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語。":"")+dupNote;
+    note=(commentCheckedTags.length?"勾選的建議方向「"+commentCheckedTags.join("、")+"」已寫進評語內容"+((s.k||[]).length>commentCheckedTags.length?"，重按會輪流帶入其他勾選":"")+"。":"")+(alertFrags.length?"25分以下／多科不及格已在導師具體建議直接提醒，評語不寫成績，並避開學業高手句。":conflictWeakSet.size?"優點與待加強同時勾到同一方面，已柔和寫成正在進步中，沒有前後矛盾。":weakSet.size?"勾選的缺點・待加強已柔和寫進評語，並避開互相矛盾的優點與建議說法。":"")+(needPositiveBalance?"建議裡負面提醒已配正向成績平衡。":alertFrags.length&&severeGrade.severe?"成績非常差（4科不及格或總分倒數5名），建議未強制加正向平衡。":"")+(excFrags.length?"優秀已寫進導師具體建議，評語不重複。":"")+(noConcrete&&peerFragsAll.length?"沒勾具體小事，已用互評閃光點拼評語。":"")+(gradeUsed?"成績狀況已寫在導師具體建議（"+len(ba)+" 字），評語不重複成績。":"")+(checkedTagUsed?"勾選的建議「"+checkedTagUsed+"」已寫進導師具體建議"+((s.k||[]).length>1?"（30字內一次帶一至兩個方向，重按會輪流帶入其他勾選）":"")+"。":"")+(socialUsed&&checkedTagUsed&&!SOCIAL_K.includes(checkedTagUsed)?"勾了人際表達，建議已寫成鼓勵多與同學交流。":"")+(String(s.prev||"").trim()?"已延續之前老師的評語。":"")+dupNote;
   }
   if(!silent){save();render(true)}
   return dups;
@@ -2882,15 +2945,20 @@ function normGradeData(data){
  if(!data||typeof data!=="object"||!data.bySeat||typeof data.bySeat!=="object")return null;
  const entries=Array.isArray(data.bySeat)?data.bySeat.map((g,i)=>[String(i),g]):Object.entries(data.bySeat);
  const bySeat={};
+ /* 舊資料修正：及格（不在不及格清單）又名次在前三分之一的科目，舊版只因退步就標待加強，
+    讀回時清掉，不必重新匯入。名次只用來判斷，不寫進評語。 */
+ const front=Math.max(5,Math.ceil(entries.filter(([,g])=>g&&typeof g==="object").length/3));
  for(const[seat,g]of entries){
   if(!g||typeof g!=="object"||!(Number(seat)>=1))continue;
   const strs=v=>gradeArr(v).filter(x=>typeof x==="string");
+  const fail=strs(g.fail),rank=(g.rank&&typeof g.rank==="object"&&!Array.isArray(g.rank))?g.rank:null;
+  const notWeak=sub=>!fail.includes(sub)&&rank&&rank.subj&&rank.subj[sub]&&Number(rank.subj[sub].to)>=1&&Number(rank.subj[sub].to)<=front;
   bySeat[String(Number(seat))]={name:String(g.name||""),
    up:strs(g.up),down:strs(g.down),
-   strong:strs(g.strong),excellent:strs(g.excellent),weak:strs(g.weak),critical:strs(g.critical),fail:strs(g.fail),
+   strong:strs(g.strong),excellent:strs(g.excellent),weak:strs(g.weak).filter(s=>!notWeak(s)),critical:strs(g.critical),fail,
    avgDelta:Number(g.avgDelta)||0,
-   rank:(g.rank&&typeof g.rank==="object"&&!Array.isArray(g.rank))?g.rank:null,
-   tags:gradeArr(g.tags).filter(t=>t&&typeof t==="object"&&t.id&&t.label),
+   rank,
+   tags:gradeArr(g.tags).filter(t=>t&&typeof t==="object"&&t.id&&t.label&&!(t.kind==="weak"&&t.subj&&notWeak(t.subj))),
    off:strs(g.off)};
  }
  if(!Object.keys(bySeat).length)return null;
